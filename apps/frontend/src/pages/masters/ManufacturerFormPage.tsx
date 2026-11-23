@@ -27,6 +27,7 @@ import {
   type LocationLevel,
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage, uploadInventoryDocument } from '@/lib/http';
+import { applyApiFieldErrors } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 interface FormShape {
@@ -97,10 +98,14 @@ export function ManufacturerFormPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     setValue,
     watch,
     formState: { errors, isSubmitted },
-  } = useForm<FormShape>({ defaultValues: EMPTY });
+  } = useForm<FormShape>({
+    defaultValues: EMPTY,
+    mode: 'onTouched',
+  });
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
 
   useEffect(() => {
@@ -152,7 +157,27 @@ export function ManufacturerFormPage() {
       }
       navigate('/manufacturers');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not save manufacturer'));
+      const mapped = applyApiFieldErrors(err, setError, {
+        fields: [
+          'company',
+          'name',
+          'vatNo',
+          'email',
+          'phone',
+          'address',
+          'status',
+          'imageUrl',
+          'postalCode',
+          'cf1',
+          'cf2',
+          'cf3',
+          'cf4',
+          'cf5',
+          'cf6',
+          'invoiceFooter',
+        ],
+      });
+      if (!mapped) toast.error(getApiErrorMessage(err, 'Could not save manufacturer'));
     }
   });
 

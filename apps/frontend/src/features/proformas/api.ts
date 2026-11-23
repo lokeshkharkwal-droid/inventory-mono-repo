@@ -9,6 +9,8 @@ export interface ProformaListRow {
   date: string;
   status: string;
   grandTotal: number;
+  /** Assigned branch names (EZHT "Branch Selection" column), comma-joined in the UI. */
+  branchNames: string[];
   /** Live branch mappings ("Branch Relations" column). */
   relations?: { id: string; label: string | null }[];
 }

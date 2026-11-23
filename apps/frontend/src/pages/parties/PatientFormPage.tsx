@@ -27,6 +27,7 @@ import {
   type LocationLevel,
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
+import { applyApiFieldErrors } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 interface FormShape {
@@ -105,10 +106,14 @@ export function PatientFormPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     setValue,
     watch,
     formState: { errors, isSubmitted },
-  } = useForm<FormShape>({ defaultValues: EMPTY });
+  } = useForm<FormShape>({
+    defaultValues: EMPTY,
+    mode: 'onTouched',
+  });
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
 
   useEffect(() => {
@@ -179,7 +184,29 @@ export function PatientFormPage() {
       }
       navigate('/patients');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not save patient'));
+      const mapped = applyApiFieldErrors(err, setError, {
+        fields: [
+          'firstName',
+          'middleName',
+          'lastName',
+          'gender',
+          'age',
+          'dob',
+          'registrationDate',
+          'email',
+          'phone',
+          'patientType',
+          'address',
+          'address2',
+          'zip',
+          'idType',
+          'uid',
+          'gstNo',
+          'panNo',
+          'gstState',
+        ],
+      });
+      if (!mapped) toast.error(getApiErrorMessage(err, 'Could not save patient'));
     }
   });
 

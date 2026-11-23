@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { getApiErrorMessage } from '@/lib/http';
+import { applyApiFieldErrors } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 import { useTaxRates } from '@/features/_shared/options';
 import { computeOrder } from '@/features/orders/totals';
@@ -192,10 +193,12 @@ export function ProformaForm({ onDone, proformaId, initialValues }: Props) {
     control,
     reset,
     setValue,
+    setError,
     getValues,
     formState: { errors },
   } = useForm<FormValues>({
     defaultValues: initialValues ?? defaults(),
+    mode: 'onTouched',
   });
 
   // Edit mode: once tax rates load, resolve each line's `taxRateId` from its rate
@@ -219,6 +222,8 @@ export function ProformaForm({ onDone, proformaId, initialValues }: Props) {
   const live = useWatch({ control }) as Partial<FormValues>;
   const watchedItems = useMemo(() => live.items ?? [], [live.items]);
 
+  // Order discount / tax / shipping aren't edited on this form, but a loaded
+  // proforma's values are carried through so the totals preview stays honest.
   const totals = useMemo(
     () =>
       computeOrder({
@@ -332,12 +337,16 @@ export function ProformaForm({ onDone, proformaId, initialValues }: Props) {
       }
       onDone();
     } catch (err) {
-      toast.error(
-        getApiErrorMessage(
-          err,
-          isEdit ? 'Could not update proforma' : 'Could not create proforma',
-        ),
-      );
+      const mapped = applyApiFieldErrors(err, setError, {
+        fields: ['name', 'customerId', 'reference', 'date'],
+      });
+      if (!mapped)
+        toast.error(
+          getApiErrorMessage(
+            err,
+            isEdit ? 'Could not update proforma' : 'Could not create proforma',
+          ),
+        );
     }
   });
 
