@@ -26,6 +26,7 @@ import {
   type LocationLevel,
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
+import { applyApiFieldErrors } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 interface FormShape {
@@ -91,8 +92,12 @@ export function CustomerFormPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitted },
-  } = useForm<FormShape>({ defaultValues: EMPTY });
+  } = useForm<FormShape>({
+    defaultValues: EMPTY,
+    mode: 'onTouched',
+  });
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
   const [customerGroupId, setCustomerGroupId] = useState('');
 
@@ -147,7 +152,29 @@ export function CustomerFormPage() {
       }
       navigate('/customers');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not save customer'));
+      const mapped = applyApiFieldErrors(err, setError, {
+        fields: [
+          'company',
+          'name',
+          'vatNo',
+          'email',
+          'phone',
+          'address',
+          'status',
+          'postalCode',
+          'gstNo',
+          'panNo',
+          'gstState',
+          'ccf1',
+          'ccf2',
+          'ccf3',
+          'ccf4',
+          'ccf5',
+          'ccf6',
+        ],
+      });
+      if (!mapped)
+        toast.error(getApiErrorMessage(err, 'Could not save customer'));
     }
   });
 

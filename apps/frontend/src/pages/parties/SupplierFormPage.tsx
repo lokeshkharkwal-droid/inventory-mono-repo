@@ -25,6 +25,7 @@ import {
   type LocationLevel,
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
+import { applyApiFieldErrors } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 interface FormShape {
@@ -85,9 +86,13 @@ export function SupplierFormPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     watch,
     formState: { errors, isSubmitted },
-  } = useForm<FormShape>({ defaultValues: EMPTY });
+  } = useForm<FormShape>({
+    defaultValues: EMPTY,
+    mode: 'onTouched',
+  });
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
 
   // Seed the form + location once the edit record arrives.
@@ -140,7 +145,23 @@ export function SupplierFormPage() {
       }
       navigate('/suppliers');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not save supplier'));
+      const mapped = applyApiFieldErrors(err, setError, {
+        fields: [
+          'company',
+          'email',
+          'address',
+          'zip',
+          'status',
+          'name',
+          'phone',
+          'drugLicense',
+          'vatNo',
+          'gstNo',
+          'panNo',
+          'gstState',
+        ],
+      });
+      if (!mapped) toast.error(getApiErrorMessage(err, 'Could not save supplier'));
     }
   });
 
