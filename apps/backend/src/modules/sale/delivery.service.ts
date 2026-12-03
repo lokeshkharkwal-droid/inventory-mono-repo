@@ -4,7 +4,15 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PaginatedResult } from '../../common/dto/response.dto';
 import { KaltrosException } from '../../common/exceptions/kaltros.exception';
 import { generateReference } from '../../common/utils/reference.util';
-import { resolveUserName } from '../../common/utils/party-detail.util';
+import {
+  resolveUserName,
+  resolveWarehouseDetail,
+} from '../../common/utils/party-detail.util';
+import {
+  legacyCustomerTags,
+  quantityTotal,
+} from '../../common/utils/legacy-doc-tags.util';
+import { KalnosticsBranchClient } from '../../integration/clients/kalnostics-branch.client';
 import { KalnosticsUsersClient } from '../../integration/clients/kalnostics-users.client';
 import { KalnosticsPrintTemplateClient } from '../../integration/clients/kalnostics-print-template.client';
 import {
@@ -34,6 +42,7 @@ export class DeliveryService {
     private readonly prisma: PrismaService,
     private readonly usersClient: KalnosticsUsersClient,
     private readonly printTemplateClient: KalnosticsPrintTemplateClient,
+    private readonly branchClient: KalnosticsBranchClient,
   ) {}
 
   async create(
@@ -184,6 +193,18 @@ export class DeliveryService {
     tenantId: string,
   ): Promise<{ pdf: Buffer; reference: string }> {
     const delivery = await this.getDetail(id, tenantId);
+    // Legacy tags read off the originating sale (customer age/gender, referral)
+    // and the delivery's branch (warehouse) — best-effort, blank when missing.
+    const [sale, warehouse] = await Promise.all([
+      this.prisma.inventorySale.findFirst({
+        where: { id: delivery.saleId, tenantId },
+        select: {
+          referralName: true,
+          customer: { select: { dob: true, age: true, gender: true } },
+        },
+      }),
+      resolveWarehouseDetail(this.branchClient, delivery.branchId),
+    ]);
 
     const variables: Record<string, unknown> = {
       delivery_date: delivery.date.toISOString().slice(0, 16).replace('T', ' '),
@@ -193,6 +214,11 @@ export class DeliveryService {
       address: delivery.address ?? '',
       note: delivery.note ?? '',
       prepared_by: delivery.createdByName ?? '',
+      // ── Legacy EZHT tags (old names) ──
+      ...legacyCustomerTags(sale?.customer ?? null),
+      referral_name: sale?.referralName ?? '',
+      warehouse_name: warehouse?.name ?? '',
+      quantity_total: quantityTotal(delivery.items),
     };
 
     const items = delivery.items.map((it, idx) => ({

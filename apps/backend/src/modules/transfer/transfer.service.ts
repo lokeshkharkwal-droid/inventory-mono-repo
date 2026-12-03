@@ -11,6 +11,11 @@ import { SettingsService } from '../settings/settings.service';
 import { KalnosticsBranchClient } from '../../integration/clients/kalnostics-branch.client';
 import { KalnosticsPrintTemplateClient } from '../../integration/clients/kalnostics-print-template.client';
 import {
+  amountInWords,
+  packSize,
+  quantityTotal,
+} from '../../common/utils/legacy-doc-tags.util';
+import {
   CreateTransferDto,
   TransferQueryDto,
   ImportTransfersDto,
@@ -106,6 +111,9 @@ export class TransferService {
       shipping: money(transfer.shipping),
       grand_total: money(transfer.grandTotal),
       note: transfer.note ?? '',
+      // ── Legacy EZHT tags (old names) ──
+      quantity_total: quantityTotal(transfer.items),
+      text_total_amount: amountInWords(transfer.grandTotal),
     };
 
     const items = transfer.items.map((it, idx) => ({
@@ -123,6 +131,7 @@ export class TransferService {
       tax_rate: it.taxRate != null ? D(it.taxRate).toFixed(2) : '0.00',
       tax_amount: money(it.taxAmount),
       subtotal: money(it.subtotal),
+      pack_size: packSize(it.packSize),
     }));
 
     const pdf = await this.printTemplateClient.renderByType(

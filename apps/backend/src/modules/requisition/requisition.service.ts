@@ -11,6 +11,12 @@ import { KalnosticsBranchClient } from '../../integration/clients/kalnostics-bra
 import { KalnosticsDepartmentClient } from '../../integration/clients/kalnostics-department.client';
 import { KalnosticsPrintTemplateClient } from '../../integration/clients/kalnostics-print-template.client';
 import {
+  amountInWords,
+  grandTotalAmount,
+  legacyCustomerTags,
+  quantityTotal,
+} from '../../common/utils/legacy-doc-tags.util';
+import {
   computeOrderTotals,
   type ComputedOrder,
 } from '../../common/utils/order-totals.util';
@@ -81,9 +87,16 @@ export class RequisitionService {
     const req = await this.findById(id, tenantId);
     const settings = await this.settingsService.get(tenantId, req.branchId);
     const money = (v: Prisma.Decimal | number | string) => D(v).toFixed(2);
-    const [sourceBranch, destinationBranch] = await Promise.all([
+    const [sourceBranch, destinationBranch, customer] = await Promise.all([
       this.branchName(req.fromBranchId),
       this.branchName(req.branchId),
+      // Age/gender for the legacy `{client_age}`/`{client_gender}`.
+      req.customerId
+        ? this.prisma.inventoryCustomer.findFirst({
+            where: { id: req.customerId, tenantId },
+            select: { dob: true, age: true, gender: true },
+          })
+        : null,
     ]);
 
     const variables: Record<string, unknown> = {
@@ -110,6 +123,11 @@ export class RequisitionService {
       grand_total: money(req.grandTotal),
       total_items: String(req.totalItems),
       note: req.note ?? '',
+      // ── Legacy EZHT tags (old names) ──
+      ...legacyCustomerTags(customer),
+      quantity_total: quantityTotal(req.items),
+      grand_total_amount: grandTotalAmount(req),
+      text_total_amount: amountInWords(req.grandTotal),
     };
 
     const items = req.items.map((it, idx) => ({
