@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useSupplierPaymentsList,
   useAddSupplierPayment,
@@ -124,7 +125,7 @@ export function SupplierPaymentsPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'Reference' },
     {

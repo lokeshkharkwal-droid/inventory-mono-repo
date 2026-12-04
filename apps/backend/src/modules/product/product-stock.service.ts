@@ -36,7 +36,7 @@ export class ProductStockService {
   /** On-hand stock for a product across all branches (warehouses). */
   async getStock(productId: string, tenantId: string) {
     await this.productService.findById(productId, tenantId); // 404 if not in tenant
-    return this.prisma.inventoryWarehouseProduct.findMany({
+    const rows = await this.prisma.inventoryWarehouseProduct.findMany({
       where: { productId, tenantId, deletedAt: null },
       select: {
         id: true,
@@ -48,6 +48,17 @@ export class ProductStockService {
       },
       orderBy: { updatedAt: 'desc' },
     });
+    // The warehouse column stores only `branchId`; resolve the human-readable
+    // branch (warehouse) name via the kalnostics integration so the detail page
+    // shows the name, not the UUID. Unknown/unreachable ids fall back to null.
+    const branchMap = await resolveWarehouseNameMap(
+      this.branchClient,
+      rows.map((r) => r.branchId),
+    );
+    return rows.map((r) => ({
+      ...r,
+      warehouseName: r.branchId ? (branchMap.get(r.branchId) ?? null) : null,
+    }));
   }
 
   /**

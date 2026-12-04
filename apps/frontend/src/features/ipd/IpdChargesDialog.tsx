@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import { useAdmissionCharges, useAddCharge, type Admission } from './api';
 
 interface IpdChargesDialogProps {
@@ -115,7 +116,7 @@ export function IpdChargesDialog({
                 {(data?.charges ?? []).map((c) => (
                   <tr key={c.id} className="border-b last:border-0">
                     <td className="px-3 py-2">
-                      {new Date(c.date).toLocaleDateString()}
+                      {formatDate(c.date)}
                     </td>
                     <td className="px-3 py-2">{c.description}</td>
                     <td className="px-3 py-2">{c.category ?? '—'}</td>

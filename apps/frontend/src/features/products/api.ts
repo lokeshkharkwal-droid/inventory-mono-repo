@@ -133,6 +133,8 @@ export interface ProductDetail extends ProductListRow {
 export interface BranchStock {
   id: string;
   branchId: string;
+  /** Human-readable warehouse (branch) name resolved server-side; null if unknown. */
+  warehouseName: string | null;
   quantity: number;
   avgCost: number;
   rack: string | null;

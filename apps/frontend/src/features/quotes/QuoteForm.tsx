@@ -510,7 +510,7 @@ export function QuoteForm({ defaultType = 'SALE', editId = null, onDone }: Props
                 <th className="px-1">Pack Size</th>
                 <th className="px-1">Pack Quantity</th>
                 <th className="px-1">Quantity</th>
-                <th className="px-1">Discount</th>
+                <th className="px-1">Discount (₹ / %)</th>
                 <th className="px-1">Product Tax</th>
                 <th className="px-1 text-right">Subtotal</th>
                 <th />
@@ -607,7 +607,7 @@ export function QuoteForm({ defaultType = 'SALE', editId = null, onDone }: Props
                   <td className="px-1" style={{ width: 90 }}>
                     <Input
                       className={inputSm}
-                      placeholder="0 or 5%"
+                      placeholder="₹10 or 10%"
                       {...register(`items.${i}.discount`)}
                     />
                   </td>
@@ -657,8 +657,11 @@ export function QuoteForm({ defaultType = 'SALE', editId = null, onDone }: Props
           <Label className="text-base">More options</Label>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Order Discount</Label>
-              <Input placeholder="0 or 5%" {...register('orderDiscount')} />
+              <Label>Order Discount (₹ / %)</Label>
+              <Input
+                placeholder="Enter amount or percentage (e.g. 10 or 10%)"
+                {...register('orderDiscount')}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>Order Tax %</Label>

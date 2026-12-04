@@ -1,6 +1,7 @@
 import { MasterCrudPage } from '@/components/shared/MasterCrudPage';
 import type { Column } from '@/components/shared/DataTable';
 import type { FieldConfig } from '@/components/shared/CrudFormDialog';
+import { formatCalendarDate } from '@/lib/datetime';
 import { donorHooks, BLOOD_GROUPS, type BloodDonor } from '@/features/bloodbank/api';
 
 const columns: Column<BloodDonor>[] = [
@@ -11,8 +12,7 @@ const columns: Column<BloodDonor>[] = [
   {
     key: 'lastDonationDate',
     header: 'Last donation',
-    render: (r) =>
-      r.lastDonationDate ? new Date(r.lastDonationDate).toLocaleDateString() : '—',
+    render: (r) => formatCalendarDate(r.lastDonationDate),
   },
 ];
 

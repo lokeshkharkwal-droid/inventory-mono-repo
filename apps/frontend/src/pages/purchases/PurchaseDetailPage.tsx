@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PrintButton } from '@/components/shared/PrintButton';
 import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate, formatDateTime, formatCalendarDate } from '@/lib/datetime';
 import {
   usePurchase,
   useDeletePurchase,
@@ -107,7 +108,7 @@ export function PurchaseDetailPage() {
         <section className="space-y-1 rounded-lg border p-4 text-sm">
           <h2 className="mb-2 text-base font-semibold">Purchase information</h2>
           <Info label="Reference" value={p.reference} />
-          <Info label="Date" value={new Date(p.date).toLocaleString()} />
+          <Info label="Date" value={formatDateTime(p.date)} />
           <Info label="Status" value={p.status} />
           <Info label="Payment status" value={p.paymentStatus} />
           <Info label="Warehouse" value={p.warehouse?.name ?? '—'} />
@@ -118,7 +119,7 @@ export function PurchaseDetailPage() {
           {p.dueDate && (
             <Info
               label="Due date"
-              value={new Date(p.dueDate).toLocaleDateString()}
+              value={formatCalendarDate(p.dueDate)}
             />
           )}
           {p.note && <Info label="Note" value={p.note} />}
@@ -175,7 +176,7 @@ export function PurchaseDetailPage() {
                     <td className="px-2">{i.batchNo ?? '—'}</td>
                     <td className="px-2">
                       {i.expiryDate
-                        ? new Date(i.expiryDate).toLocaleDateString()
+                        ? formatCalendarDate(i.expiryDate)
                         : '—'}
                     </td>
                     <td className="px-2 text-right tabular-nums">
@@ -251,7 +252,7 @@ export function PurchaseDetailPage() {
                   className="flex items-center justify-between border-b border-border/60 px-3 py-1.5 last:border-0"
                 >
                   <span>
-                    {new Date(pay.date).toLocaleDateString()} · {pay.method}
+                    {formatDate(pay.date)} · {pay.method}
                   </span>
                   <span className="tabular-nums">{money(pay.amount)}</span>
                 </div>
@@ -273,7 +274,7 @@ export function PurchaseDetailPage() {
                     className="flex items-center justify-between border-b border-border/60 px-3 py-1.5 last:border-0"
                   >
                     <span>
-                      {new Date(e.date).toLocaleDateString()} · {e.category ?? '—'}
+                      {formatDate(e.date)} · {e.category ?? '—'}
                     </span>
                     <span className="tabular-nums">{money(e.amount)}</span>
                   </div>

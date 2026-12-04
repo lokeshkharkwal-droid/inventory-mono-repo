@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatDate, formatDateTime } from '@/lib/datetime';
 
 /**
  * A single report-table column. `value` is the plain cell value used for CSV +
@@ -32,18 +33,14 @@ export function fmtQty(v: number | undefined | null): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)));
 }
 
-/** Date formatter (locale date only). */
+/** Date formatter — date only, in the configured business time zone (not UTC). */
 export function fmtDate(v: string | Date | null | undefined): string {
-  if (!v) return '—';
-  const d = typeof v === 'string' ? new Date(v) : v;
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
+  return formatDate(v);
 }
 
-/** Date-time formatter. */
+/** Date-time formatter — in the configured business time zone (not UTC). */
 export function fmtDateTime(v: string | Date | null | undefined): string {
-  if (!v) return '—';
-  const d = typeof v === 'string' ? new Date(v) : v;
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString();
+  return formatDateTime(v);
 }
 
 /** Join a product line list to a "Name (qty)\nName (qty)" label for a cell/export. */

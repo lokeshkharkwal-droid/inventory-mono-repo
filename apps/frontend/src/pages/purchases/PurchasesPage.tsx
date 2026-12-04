@@ -8,6 +8,7 @@ import { DataTable, type Column } from '@/components/shared/DataTable';
 import { exportCsv } from '@/lib/csv';
 import { openPrintDocumentPost } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfinitePurchases,
   type PurchaseListRow,
@@ -88,7 +89,7 @@ export function PurchasesPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleDateString(),
+      render: (r) => formatDate(r.date),
     },
     { key: 'supplier', header: 'Supplier', render: (r) => r.supplier?.name ?? '—' },
     { key: 'status', header: 'Status' },

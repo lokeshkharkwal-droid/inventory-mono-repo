@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { MasterCrudPage } from '@/components/shared/MasterCrudPage';
 import type { Column } from '@/components/shared/DataTable';
+import { formatDate } from '@/lib/datetime';
 import { incomeHooks, type Income } from '@/features/incomes/api';
 import {
   incomeFields,
@@ -20,7 +21,7 @@ export function IncomesPage() {
 
   const columns: Column<Income>[] = [
     { key: 'reference', header: 'Reference' },
-    { key: 'date', header: 'Date', render: (r) => new Date(r.date).toLocaleDateString() },
+    { key: 'date', header: 'Date', render: (r) => formatDate(r.date) },
     { key: 'categoryId', header: 'Category', render: (r) => catName(r.categoryId) },
     { key: 'amount', header: 'Amount', render: (r) => r.amount.toFixed(2) },
   ];

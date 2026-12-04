@@ -263,9 +263,9 @@ export function PurchaseImportPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Order Discount</Label>
+              <Label>Order Discount (₹ / %)</Label>
               <Input
-                placeholder="0 or 5%"
+                placeholder="Enter amount or percentage (e.g. 10 or 10%)"
                 value={orderDiscount}
                 onChange={(e) => setOrderDiscount(e.target.value)}
               />

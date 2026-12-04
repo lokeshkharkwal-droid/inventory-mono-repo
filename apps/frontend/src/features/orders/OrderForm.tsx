@@ -718,7 +718,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                     <th className="px-1">HSN Code</th>
                     <th className="px-1">Pack Quantity</th>
                     <th className="px-1">Quantity</th>
-                    <th className="px-1">Discount</th>
+                    <th className="px-1">Discount (₹ / %)</th>
                     <th className="px-1">Tax</th>
                   </>
                 ) : (
@@ -730,7 +730,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                     <th className="px-1">Free Pack Quantity</th>
                     <th className="px-1">Rate</th>
                     <th className="px-1">MRP</th>
-                    <th className="px-1">Discount</th>
+                    <th className="px-1">Discount (₹ / %)</th>
                     <th className="px-1 text-right">Product Tax</th>
                   </>
                 )}
@@ -876,7 +876,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                       <td className="px-1" style={{ width: 80 }}>
                         <Input
                           className={inputSm}
-                          placeholder="0 or 5%"
+                          placeholder="₹10 or 10%"
                           {...register(`items.${i}.discount`)}
                         />
                       </td>
@@ -962,7 +962,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                       <td className="px-1" style={{ width: 80 }}>
                         <Input
                           className={inputSm}
-                          placeholder="0 or 5%"
+                          placeholder="₹10 or 10%"
                           {...register(`items.${i}.discount`)}
                         />
                       </td>
@@ -1011,8 +1011,11 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
               </div>
             )}
             <div className="space-y-1.5">
-              <Label>Order discount</Label>
-              <Input placeholder="0 or 5%" {...register('orderDiscount')} />
+              <Label>Order Discount (₹ / %)</Label>
+              <Input
+                placeholder="Enter amount or percentage (e.g. 10 or 10%)"
+                {...register('orderDiscount')}
+              />
             </div>
             {isSale && (
               <div className="space-y-1.5">

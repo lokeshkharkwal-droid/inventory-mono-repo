@@ -109,7 +109,45 @@ export interface DeliveryDetail extends DeliveryRow {
   items: DeliveryItem[];
 }
 
+/** One purchase line's returnable summary (purchased / returned / remaining). */
+export interface PurchaseReturnableLine {
+  purchaseItemId: string;
+  productId: string;
+  productName: string;
+  purchasedQty: number;
+  returnedQty: number;
+  remainingQty: number;
+}
+
+/** Per-line returnable summary for a purchase (drives the return form caps). */
+export interface PurchaseReturnable {
+  purchaseId: string;
+  reference: string;
+  status: string;
+  isReturnable: boolean;
+  isFullyReturned: boolean;
+  lines: PurchaseReturnableLine[];
+}
+
 // ── Purchase returns ──
+
+/**
+ * Remaining returnable quantity per line for a purchase. Used by the return form
+ * to cap each line at (purchased − already returned) and block fully-returned
+ * purchases — the backend enforces the same limit.
+ */
+export function usePurchaseReturnable(purchaseId: string | null) {
+  return useQuery({
+    queryKey: ['purchase-returns', 'returnable', purchaseId],
+    queryFn: () =>
+      request<PurchaseReturnable>(
+        'GET',
+        `/purchase-returns/returnable/${purchaseId}`,
+      ),
+    enabled: !!purchaseId,
+  });
+}
+
 export function usePurchaseReturns(params: { page: number; limit: number }) {
   return useQuery({
     queryKey: ['purchase-returns', params],

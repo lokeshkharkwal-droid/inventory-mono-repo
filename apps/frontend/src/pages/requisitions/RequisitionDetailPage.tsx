@@ -14,6 +14,7 @@ import { EzhtSkin } from '@/components/shared/EzhtSkin';
 import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
 import { Barcode } from '@/components/shared/Barcode';
 import { QrCode } from '@/components/shared/QrCode';
+import { formatCalendarDate, formatDateTime } from '@/lib/datetime';
 import { openPrintDocument, openPrintDocumentPost } from '@/lib/print';
 import { useBranchOptions } from '@/features/_shared/branches';
 import { openRequisitionPdf, useRequisition } from '@/features/requisitions/api';
@@ -121,7 +122,7 @@ export function RequisitionDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4">
           <div className="grid flex-1 gap-4 md:grid-cols-3">
             <Field label="Reference" value={r.reference} />
-            <Field label="Date" value={new Date(r.date).toLocaleString()} />
+            <Field label="Date" value={formatDateTime(r.date)} />
             <Field label="Status" value={r.status} />
             <Field label="Source branch" value={branchName(r.fromBranchId)} />
             <Field label="Destination branch" value={branchName(r.branchId)} />
@@ -189,7 +190,7 @@ export function RequisitionDetailPage() {
                   </td>
                   <td className="p-2">{i.batchNo ?? i.serialNo ?? '—'}</td>
                   <td className="p-2">
-                    {i.expiryDate ? new Date(i.expiryDate).toLocaleDateString() : '—'}
+                    {formatCalendarDate(i.expiryDate)}
                   </td>
                   <td className="p-2 text-right tabular-nums">{money(i.netUnitPrice)}</td>
                   <td className="p-2 text-right tabular-nums">{Number(i.quantity)}</td>
@@ -232,7 +233,7 @@ export function RequisitionDetailPage() {
                   </span>
                   <div>
                     <div className="text-muted-foreground">
-                      {new Date(h.createdAt).toLocaleString()}
+                      {formatDateTime(h.createdAt)}
                       {h.createdByName ? ` · ${h.createdByName}` : ''}
                     </div>
                     {h.comment ? <div>{h.comment}</div> : null}

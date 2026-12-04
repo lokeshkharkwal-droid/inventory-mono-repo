@@ -428,7 +428,7 @@ export function RequisitionForm({ editId }: Props) {
                 <th className="py-2 pr-2">Product Name (Product Code)</th>
                 <th className="px-1">Net Unit Price</th>
                 <th className="px-1">Quantity</th>
-                <th className="px-1">Discount</th>
+                <th className="px-1">Discount (₹ / %)</th>
                 <th className="px-1">Product Tax</th>
                 <th className="px-1 text-right">Subtotal</th>
                 <th />
@@ -491,7 +491,7 @@ export function RequisitionForm({ editId }: Props) {
                   <td className="px-1" style={{ width: 90 }}>
                     <Input
                       className={inputSm}
-                      placeholder="0 or 5%"
+                      placeholder="₹10 or 10%"
                       {...register(`items.${i}.discount`)}
                     />
                   </td>
