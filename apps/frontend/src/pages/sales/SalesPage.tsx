@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { ImportDialog } from '@/components/shared/ImportDialog';
 import { exportCsv } from '@/lib/csv';
+import { formatDateTime } from '@/lib/datetime';
 import { SalesActionsMenu } from '@/features/sales/SalesActionsMenu';
 import { useInfiniteSales, type SaleListRow } from '@/features/sales/api';
 
@@ -81,7 +82,7 @@ export function SalesPage({ posOnly }: Props) {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'Reference' },
     { key: 'customer', header: 'Customer', render: (r) => r.customer?.name ?? '—' },

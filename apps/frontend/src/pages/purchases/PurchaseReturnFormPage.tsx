@@ -6,8 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate, formatCalendarDate } from '@/lib/datetime';
 import { usePurchase } from '@/features/purchases/api';
-import { useCreatePurchaseReturn } from '@/features/returns/api';
+import {
+  useCreatePurchaseReturn,
+  usePurchaseReturnable,
+} from '@/features/returns/api';
 
 const money = (v: number) => v.toFixed(2);
 
@@ -20,11 +24,22 @@ export function PurchaseReturnFormPage() {
   const { purchaseId = '' } = useParams();
   const navigate = useNavigate();
   const { data: p, isLoading } = usePurchase(purchaseId || null);
+  const { data: returnable } = usePurchaseReturnable(purchaseId || null);
   const create = useCreatePurchaseReturn();
 
   const [qty, setQty] = useState<Record<string, string>>({});
   const [surcharge, setSurcharge] = useState('0');
   const [note, setNote] = useState('');
+
+  // Per-line remaining returnable qty (purchased − already returned), keyed by
+  // purchase-item id. Until the summary loads, fall back to the purchased qty.
+  const remainingById = useMemo(
+    () => new Map((returnable?.lines ?? []).map((l) => [l.purchaseItemId, l])),
+    [returnable],
+  );
+  const remainingFor = (itemId: string, purchasedQty: number) =>
+    remainingById.get(itemId)?.remainingQty ?? purchasedQty;
+  const fullyReturned = returnable?.isFullyReturned ?? false;
 
   const refund = useMemo(() => {
     if (!p) return 0;
@@ -61,10 +76,17 @@ export function PurchaseReturnFormPage() {
       toast.error('Enter a return quantity for at least one item.');
       return;
     }
-    // Over-return guard (client-side mirror of the purchased quantities).
+    // Over-return guard — cap each line at its REMAINING returnable quantity
+    // (purchased − already returned). The backend enforces the same limit.
     for (const i of p.items) {
-      if (Number(qty[i.id] || 0) > Number(i.quantity)) {
-        toast.error(`Return quantity for ${i.productName} exceeds purchased.`);
+      const want = Number(qty[i.id] || 0);
+      const remaining = remainingFor(i.id, Number(i.quantity));
+      if (want > remaining) {
+        toast.error(
+          remaining <= 0
+            ? `"${i.productName}" has already been fully returned.`
+            : `"${i.productName}" can only return ${remaining} more.`,
+        );
         return;
       }
     }
@@ -98,10 +120,20 @@ export function PurchaseReturnFormPage() {
             Return Purchase — {p.reference}
           </h1>
         </div>
-        <Button onClick={submit} disabled={create.isPending}>
+        <Button
+          onClick={submit}
+          disabled={create.isPending || fullyReturned}
+        >
           {create.isPending ? 'Saving…' : 'Save Return'}
         </Button>
       </div>
+
+      {fullyReturned && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          This purchase has already been fully returned. No additional quantity
+          can be returned.
+        </div>
+      )}
 
       <section className="rounded-lg border p-4 text-sm">
         <div className="flex flex-wrap gap-x-8 gap-y-1">
@@ -111,7 +143,7 @@ export function PurchaseReturnFormPage() {
           </span>
           <span>
             <span className="text-muted-foreground">Date: </span>
-            {new Date(p.date).toLocaleDateString()}
+            {formatDate(p.date)}
           </span>
           <span>
             <span className="text-muted-foreground">Warehouse: </span>
@@ -130,6 +162,8 @@ export function PurchaseReturnFormPage() {
                 <th className="px-2">Batch</th>
                 <th className="px-2">Expiry</th>
                 <th className="px-2 text-right">Purchased Qty</th>
+                <th className="px-2 text-right">Already Returned</th>
+                <th className="px-2 text-right">Remaining</th>
                 <th className="px-2 text-right">Return Qty</th>
                 <th className="px-2 text-right">Unit Cost</th>
               </tr>
@@ -144,18 +178,25 @@ export function PurchaseReturnFormPage() {
                   <td className="px-2">{i.batchNo ?? '—'}</td>
                   <td className="px-2">
                     {i.expiryDate
-                      ? new Date(i.expiryDate).toLocaleDateString()
+                      ? formatCalendarDate(i.expiryDate)
                       : '—'}
                   </td>
                   <td className="px-2 text-right tabular-nums">
                     {Number(i.quantity)}
+                  </td>
+                  <td className="px-2 text-right tabular-nums text-muted-foreground">
+                    {remainingById.get(i.id)?.returnedQty ?? 0}
+                  </td>
+                  <td className="px-2 text-right tabular-nums font-medium">
+                    {remainingFor(i.id, Number(i.quantity))}
                   </td>
                   <td className="px-2 text-right">
                     <Input
                       type="number"
                       step="any"
                       min="0"
-                      max={Number(i.quantity)}
+                      max={remainingFor(i.id, Number(i.quantity))}
+                      disabled={remainingFor(i.id, Number(i.quantity)) <= 0}
                       className="h-9 w-24 text-right"
                       value={qty[i.id] ?? ''}
                       onChange={(e) =>

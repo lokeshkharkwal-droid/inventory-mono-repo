@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { EzhtSkin } from '@/components/shared/EzhtSkin';
 import { openPrintDocument } from '@/lib/print';
 import { cn } from '@/lib/utils';
+import { formatDate, formatDateTime } from '@/lib/datetime';
 import { useQuote, type QuoteDetail } from '@/features/quotes/api';
 
 /** Quote detail / view page (EZ Health Track `quotes/view`). */
@@ -75,7 +76,7 @@ export function QuoteDetailPage() {
         {/* Header grid */}
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Reference" value={q.reference} />
-          <Field label="Date" value={new Date(q.date).toLocaleDateString()} />
+          <Field label="Date" value={formatDate(q.date)} />
           <Field label="Type" value={q.type} />
           <Field label="Status" value={q.status === 'DRAFT' ? 'Pending' : q.status} />
           <Field
@@ -196,7 +197,7 @@ export function QuoteDetailPage() {
                   </span>
                   <div>
                     <div className="text-muted-foreground">
-                      {new Date(h.createdAt).toLocaleString()}
+                      {formatDateTime(h.createdAt)}
                       {h.createdByName ? ` · ${h.createdByName}` : ''}
                     </div>
                     {h.comment ? <div>{h.comment}</div> : null}

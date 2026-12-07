@@ -30,6 +30,7 @@ import { PrintButton } from '@/components/shared/PrintButton';
 import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
 import { getApiErrorMessage } from '@/lib/http';
 import { cn } from '@/lib/utils';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteProformas,
   useDeleteProforma,
@@ -390,7 +391,7 @@ function ProformaRow({
       onKeyDown={onKeyDown}
     >
       <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">
-        {new Date(row.date).toLocaleDateString()}
+        {formatDate(row.date)}
       </td>
       <td className="px-3 py-2.5 font-medium text-slate-800">
         {row.name || <span className="text-slate-400">—</span>}

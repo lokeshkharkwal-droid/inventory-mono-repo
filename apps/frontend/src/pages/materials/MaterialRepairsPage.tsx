@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteMaterialRepairs,
   type MaterialRepair,
@@ -17,7 +18,7 @@ export function MaterialRepairsPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleDateString(),
+      render: (r) => formatDate(r.date),
     },
     { key: 'cost', header: 'Cost', render: (r) => Number(r.cost).toFixed(2) },
     { key: 'status', header: 'Status' },

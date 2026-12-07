@@ -5,6 +5,7 @@
  * accessors, so CSV and PDF always match what's on screen.
  */
 import { downloadFile, toCsv } from '@/lib/csv';
+import { formatDateTime } from '@/lib/datetime';
 import type { ReportColumn } from './types';
 
 /** Export the given rows to CSV using the columns' `value` accessors. */
@@ -29,7 +30,7 @@ const esc = (v: unknown): string =>
 
 /** Shared print stylesheet + document chrome for every report PDF. */
 function wrapDocument(title: string, bodyHtml: string): string {
-  const printed = new Date().toLocaleString();
+  const printed = formatDateTime(new Date());
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
   * { box-sizing: border-box; }

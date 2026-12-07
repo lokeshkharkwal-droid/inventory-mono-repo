@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { formatDate } from '@/lib/datetime';
 import { useSale } from './api';
 
 interface Props {
@@ -45,7 +46,7 @@ export function SaleDetailModal({
               <Field label="Reference" value={s.reference} />
               <Field
                 label="Date"
-                value={new Date(s.date).toLocaleDateString()}
+                value={formatDate(s.date)}
               />
               <Field label="Status" value={s.status} />
               <Field label="Customer" value={s.customer?.name ?? '—'} />
@@ -150,7 +151,7 @@ export function SaleDetailModal({
                       className="flex items-center justify-between border-b px-3 py-1.5 last:border-0"
                     >
                       <span>
-                        {new Date(p.date).toLocaleDateString()} · {p.method}
+                        {formatDate(p.date)} · {p.method}
                       </span>
                       <span>{money(p.amount)}</span>
                     </div>

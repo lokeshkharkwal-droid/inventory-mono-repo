@@ -14,6 +14,7 @@ import {
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { InfiniteSelect } from '@/components/shared/InfiniteSelect';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useInfiniteSaleReturns,
   useCreateSaleReturn,
@@ -62,7 +63,7 @@ export function SaleReturnsPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'Reference' },
     {

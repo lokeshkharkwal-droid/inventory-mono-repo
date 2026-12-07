@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Barcode } from '@/components/shared/Barcode';
 import { QrCode } from '@/components/shared/QrCode';
+import { formatDateTime } from '@/lib/datetime';
 import { useSaleReturnDetail } from './api';
 
 interface Props {
@@ -64,7 +65,7 @@ export function SaleReturnDetailModal({
                 />
                 <Field
                   label="Date"
-                  value={new Date(r.date).toLocaleString()}
+                  value={formatDateTime(r.date)}
                 />
                 <Field label="Payment Status" value={r.paymentStatus} />
               </div>
@@ -196,7 +197,7 @@ export function SaleReturnDetailModal({
                 <div>
                   <span className="text-xs">Date</span>
                   <div className="text-foreground">
-                    {new Date(r.date).toLocaleString()}
+                    {formatDateTime(r.date)}
                   </div>
                 </div>
                 {r.note ? (

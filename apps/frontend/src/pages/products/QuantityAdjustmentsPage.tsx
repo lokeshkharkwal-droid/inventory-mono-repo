@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import { exportCsv } from '@/lib/csv';
 import { useBranchOptions } from '@/features/_shared/branches';
 import {
@@ -17,9 +18,7 @@ import { usePermissions, permKey } from '@/features/permissions/api';
 
 /** Date-only formatter tolerant of null (falls back to createdAt upstream). */
 function fmtDate(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
+  return formatDate(iso);
 }
 
 /**

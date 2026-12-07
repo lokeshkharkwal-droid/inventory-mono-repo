@@ -4,6 +4,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { formatDateTime } from '@/lib/datetime';
 import { useDeliveryDetail } from '@/features/returns/api';
 
 interface Props {
@@ -35,7 +36,7 @@ export function DeliveryDetailModal({ deliveryId, open, onOpenChange }: Props) {
           <div className="space-y-4">
             <table className="w-full border-collapse text-sm">
               <tbody>
-                <Row label="Date" value={new Date(data.date).toLocaleString()} />
+                <Row label="Date" value={formatDateTime(data.date)} />
                 <Row label="DO Reference No" value={data.reference} />
                 <Row label="Sale Reference No" value={data.saleReferenceNo ?? '—'} />
                 <Row label="Customer" value={data.customer ?? '—'} />

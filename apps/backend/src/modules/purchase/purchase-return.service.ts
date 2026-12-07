@@ -118,6 +118,61 @@ export class PurchaseReturnService {
     const grandTotal = totals.subtotal.add(totals.productTax).sub(surcharge);
 
     return this.prisma.withTenant(tenantId, async (tx) => {
+      // ── Returnable guard (EZHT) ──
+      // A purchase line can never be returned beyond (purchased − already
+      // returned). Enforced INSIDE the transaction so concurrent or duplicate
+      // requests can't each slip past a stale read and over-return.
+      const purchaseItems = await tx.inventoryPurchaseItem.findMany({
+        where: { purchaseId: purchase.id, tenantId },
+        select: { id: true, productName: true, quantity: true },
+      });
+      const originalById = new Map(purchaseItems.map((it) => [it.id, it]));
+      const alreadyReturned = await this.returnedQtyByItem(
+        tx,
+        purchase.id,
+        tenantId,
+      );
+      // Fold this request's own lines so one payload can't exceed a line's
+      // remainder by splitting the same purchase line across duplicate rows.
+      const requestedById = new Map<string, Prisma.Decimal>();
+      for (const l of lines) {
+        if (!l.purchaseItemId) continue;
+        requestedById.set(
+          l.purchaseItemId,
+          (requestedById.get(l.purchaseItemId) ?? D(0)).add(l.quantity),
+        );
+      }
+      for (const [purchaseItemId, requested] of requestedById) {
+        const original = originalById.get(purchaseItemId);
+        if (!original) {
+          throw new KaltrosException(
+            'PURCHASE_RETURN_ITEM_MISMATCH',
+            'A return line does not belong to this purchase.',
+            { purchaseId: purchase.id, purchaseItemId },
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+        const returned = alreadyReturned.get(purchaseItemId) ?? D(0);
+        const remaining = original.quantity.sub(returned);
+        if (requested.gt(remaining)) {
+          throw new KaltrosException(
+            'PURCHASE_RETURN_EXCEEDS_RETURNABLE',
+            remaining.lte(0)
+              ? `"${original.productName}" has already been fully returned. No additional quantity can be returned.`
+              : `"${original.productName}" can only return ${remaining.toString()} more (purchased ${original.quantity.toString()}, already returned ${returned.toString()}).`,
+            {
+              purchaseId: purchase.id,
+              purchaseItemId,
+              purchased: original.quantity.toString(),
+              alreadyReturned: returned.toString(),
+              requested: requested.toString(),
+              remaining: remaining.toString(),
+            },
+            HttpStatus.CONFLICT,
+          );
+        }
+      }
+
       const ret = await tx.inventoryPurchaseReturn.create({
         data: {
           tenantId,
@@ -157,6 +212,83 @@ export class PurchaseReturnService {
       }
       return ret;
     });
+  }
+
+  /**
+   * Sum the quantity already returned for each line of a purchase, across all of
+   * that purchase's non-deleted returns, keyed by `purchaseItemId`. Reused by the
+   * {@link create} returnable guard and {@link getReturnable}. Accepts a client so
+   * the guard can read inside the same transaction as the insert.
+   */
+  private async returnedQtyByItem(
+    client: Prisma.TransactionClient,
+    purchaseId: string,
+    tenantId: string,
+  ): Promise<Map<string, Prisma.Decimal>> {
+    const rows = await client.inventoryPurchaseReturnItem.findMany({
+      where: {
+        tenantId,
+        purchaseItemId: { not: null },
+        return: { purchaseId, tenantId, deletedAt: null },
+      },
+      select: { purchaseItemId: true, quantity: true },
+    });
+    const map = new Map<string, Prisma.Decimal>();
+    for (const r of rows) {
+      if (!r.purchaseItemId) continue;
+      map.set(
+        r.purchaseItemId,
+        (map.get(r.purchaseItemId) ?? D(0)).add(r.quantity),
+      );
+    }
+    return map;
+  }
+
+  /**
+   * Per-line returnable summary for a purchase: purchased qty, already-returned
+   * qty and the remaining returnable qty (purchased − returned, floored at 0).
+   * Drives the return form's per-line caps and its "already fully returned" guard.
+   */
+  async getReturnable(purchaseId: string, tenantId: string) {
+    const purchase = await this.prisma.inventoryPurchase.findFirst({
+      where: { id: purchaseId, tenantId, deletedAt: null },
+      select: { id: true, reference: true, status: true },
+    });
+    if (!purchase) throw new PurchaseNotFoundException(purchaseId);
+    const [items, returnedMap] = await Promise.all([
+      this.prisma.inventoryPurchaseItem.findMany({
+        where: { purchaseId, tenantId },
+        select: {
+          id: true,
+          productId: true,
+          productName: true,
+          quantity: true,
+        },
+      }),
+      this.returnedQtyByItem(this.prisma, purchaseId, tenantId),
+    ]);
+    const lines = items.map((it) => {
+      const returned = returnedMap.get(it.id) ?? D(0);
+      const diff = it.quantity.sub(returned);
+      const remaining = diff.isNegative() ? D(0) : diff;
+      return {
+        purchaseItemId: it.id,
+        productId: it.productId,
+        productName: it.productName,
+        purchasedQty: it.quantity.toNumber(),
+        returnedQty: returned.toNumber(),
+        remainingQty: remaining.toNumber(),
+      };
+    });
+    return {
+      purchaseId: purchase.id,
+      reference: purchase.reference,
+      status: purchase.status,
+      isReturnable: purchase.status === 'RECEIVED',
+      isFullyReturned:
+        lines.length > 0 && lines.every((l) => l.remainingQty <= 0),
+      lines,
+    };
   }
 
   async findAll(

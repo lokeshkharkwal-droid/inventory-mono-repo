@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useSupplierPayments,
   useAddSupplierPayment,
@@ -129,7 +130,7 @@ export function SupplierPaymentsDialog({ supplier, onOpenChange }: Props) {
                 {(data?.payments ?? []).map((p) => (
                   <tr key={p.id} className="border-b border-border/60 last:border-0">
                     <td className="px-3 py-2">
-                      {new Date(p.date).toLocaleDateString()}
+                      {formatDate(p.date)}
                     </td>
                     <td className="px-3 py-2">{p.method}</td>
                     <td className="px-3 py-2">{p.reference ?? '—'}</td>
