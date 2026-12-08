@@ -1,4 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   Table,
   TableBody,
@@ -11,6 +17,10 @@ import { Button } from '@/components/ui/button';
 import { BusyOverlay } from '@/components/BusyOverlay';
 import { LottieLoader } from '@/components/LottieLoader';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+
+/** Clicks on these inside a clickable row do their own thing, not open the row. */
+const ROW_CONTROLS =
+  'button, a, input, select, textarea, label, [role="menu"], [role="menuitem"]';
 
 /** A single column definition for the generic DataTable. */
 export interface Column<T> {
@@ -67,6 +77,14 @@ interface DataTableProps<T> {
    * batch as the user nears the bottom and shows a loading row — no pager.
    */
   infinite?: InfiniteConfig;
+  /**
+   * Makes each row clickable / keyboard-activatable (Enter or Space). Clicks on
+   * the row's own controls (buttons, inputs, menus) and on portalled content
+   * rendered by the row (dialogs, dropdowns) are ignored.
+   */
+  onRowClick?: (row: T) => void;
+  /** Tooltip + accessible label for a clickable row (with `onRowClick`). */
+  rowLabel?: (row: T) => string;
   /** @deprecated Offset pagination — kept only for backward compatibility. */
   page?: number;
   totalPages?: number;
@@ -140,6 +158,8 @@ export function DataTable<T>({
   emptyMessage = 'No records found.',
   selection,
   infinite,
+  onRowClick,
+  rowLabel,
   page,
   totalPages,
   total,
@@ -208,8 +228,37 @@ export function DataTable<T>({
             <>
               {rows.map((row) => {
                 const id = rowKey(row);
+                const label = onRowClick ? rowLabel?.(row) : undefined;
                 return (
-                  <TableRow key={id}>
+                  <TableRow
+                    key={id}
+                    {...(onRowClick && {
+                      tabIndex: 0,
+                      title: label,
+                      'aria-label': label,
+                      className:
+                        'cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40',
+                      onClick: (e: MouseEvent<HTMLTableRowElement>) => {
+                        const target = e.target as Element;
+                        // Portalled content (menus, dialogs) is a React child of
+                        // the row, so its clicks bubble here too — ignore anything
+                        // not physically inside the row, and the row's controls.
+                        if (
+                          !e.currentTarget.contains(target) ||
+                          target.closest(ROW_CONTROLS)
+                        )
+                          return;
+                        onRowClick(row);
+                      },
+                      onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
+                      },
+                    })}
+                  >
                     {selection && (
                       <TableCell className="w-8">
                         <input
