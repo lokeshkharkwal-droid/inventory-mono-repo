@@ -38,6 +38,10 @@ export interface BatchSearchRow {
   quantity: Prisma.Decimal;
   /** Unit selling price (from the product). */
   price: Prisma.Decimal;
+  /** Full-pack selling price (from the product) — used when salesMethod === 'PACK'. */
+  packMrp: Prisma.Decimal | null;
+  /** INDIVIDUAL | PACK — drives whether the sale line prices per unit or per pack. */
+  salesMethod: string | null;
   cost: Prisma.Decimal | null;
   mrp: Prisma.Decimal | null;
   /** Tax rate percentage for the line. */
@@ -502,6 +506,7 @@ export class ProductBatchService {
             hsnCode: true,
             packSize: true,
             packMrp: true,
+            salesMethod: true,
             taxRateId: true,
             isTaxIncluded: true,
             taxRate: { select: { rate: true } },
@@ -538,9 +543,12 @@ export class ProductBatchService {
           },
         })
       : [];
-    const matchItem = (b: (typeof batches)[number]): (typeof items)[number] | null => {
+    const matchItem = (
+      b: (typeof batches)[number],
+    ): (typeof items)[number] | null => {
       const cands = items.filter(
-        (i) => i.purchaseId === b.sourcePurchaseId && i.productId === b.productId,
+        (i) =>
+          i.purchaseId === b.sourcePurchaseId && i.productId === b.productId,
       );
       if (!cands.length) return null;
       return (
@@ -572,6 +580,8 @@ export class ProductBatchService {
         expiryDate: b.expiryDate,
         quantity: b.quantity,
         price: p.price,
+        packMrp: p.packMrp ?? null,
+        salesMethod: p.salesMethod ?? null,
         cost: b.cost ?? p.cost ?? null,
         mrp: it?.mrp ?? p.packMrp ?? null,
         taxRate: p.taxRate?.rate ?? new Prisma.Decimal(0),

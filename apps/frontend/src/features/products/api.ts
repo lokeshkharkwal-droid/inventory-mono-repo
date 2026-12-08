@@ -32,7 +32,11 @@ export interface ProductListRow {
   subCategory: ProductRef | null;
   brand: ProductRef | null;
   unit: ProductRef | null;
-  /** On-hand quantity for the caller's active branch (not a cross-branch total). */
+  /**
+   * On-hand quantity. Scoped to the caller's active branch, or the
+   * organization-wide total (summed across all branches) when the active profile
+   * is tenant-level ("Organization-wide", no active branch).
+   */
   quantity: number;
   rack: string | null;
   /** Active-branch batch/expiry (set via Adjust Quantities), when present. */
@@ -225,6 +229,8 @@ export interface VariantStock {
   warehouseStocks: {
     id: string;
     branchId: string;
+    /** Human-readable branch (warehouse) name resolved server-side; null if unknown. */
+    warehouseName: string | null;
     quantity: number;
     cost: number | null;
   }[];
@@ -281,6 +287,10 @@ export interface BatchSearchRow {
   expiryDate: string | null;
   quantity: number;
   price: number;
+  /** Full-pack selling price — used when salesMethod === 'PACK'. */
+  packMrp: number | null;
+  /** INDIVIDUAL | PACK — drives per-unit vs per-pack pricing on the sale line. */
+  salesMethod: string | null;
   cost: number | null;
   mrp: number | null;
   taxRate: number;

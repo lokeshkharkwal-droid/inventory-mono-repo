@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -139,7 +140,15 @@ export class UpdateProductDto {
   isSerialized?: boolean;
 
   // ── EZHT business add-product parity ──
-  @IsOptional() @IsString() @MaxLength(100) packSize?: string;
+  // Optional on update (omit to leave untouched), but when supplied it must be a
+  // number greater than 0 — same rule the add form enforces.
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @Matches(/^(?!0+(?:\.0+)?$)\d+(?:\.\d+)?$/, {
+    message: 'Pack size must be a number greater than 0',
+  })
+  packSize?: string;
   @IsOptional() @IsIn(['INDIVIDUAL', 'PACK']) salesMethod?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) packCost?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) packMrp?: number;

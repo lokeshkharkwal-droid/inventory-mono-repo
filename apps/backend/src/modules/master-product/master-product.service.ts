@@ -624,6 +624,9 @@ export class MasterProductService {
         unitId,
         brandId,
         taxRateId,
+        // Pack size is required on products; master-product clones are per-unit, so
+        // default to a pack of one.
+        packSize: '1',
         price: master.price.toNumber(),
         cost: master.cost.toNumber(),
         hsnCode: master.hsnCode ?? undefined,

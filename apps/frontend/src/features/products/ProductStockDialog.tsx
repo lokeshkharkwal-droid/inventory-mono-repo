@@ -109,7 +109,7 @@ export function ProductStockDialog({ open, onOpenChange, product }: Props) {
               ) : (
                 stock!.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell className="font-mono text-xs">{s.branchId}</TableCell>
+                    <TableCell>{s.warehouseName ?? '—'}</TableCell>
                     <TableCell>{s.quantity}</TableCell>
                     <TableCell>{s.avgCost}</TableCell>
                     <TableCell>{s.rack ?? '—'}</TableCell>
@@ -151,9 +151,7 @@ export function ProductStockDialog({ open, onOpenChange, product }: Props) {
                     : v.warehouseStocks.map((w) => (
                         <TableRow key={w.id}>
                           <TableCell>{v.name}</TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {w.branchId}
-                          </TableCell>
+                          <TableCell>{w.warehouseName ?? '—'}</TableCell>
                           <TableCell>{w.quantity}</TableCell>
                           <TableCell>{w.cost ?? '—'}</TableCell>
                         </TableRow>

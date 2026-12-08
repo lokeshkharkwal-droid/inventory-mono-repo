@@ -247,9 +247,7 @@ export function ProductDetailDialog({ product, onOpenChange }: Props) {
                     ) : (
                       stock!.map((s) => (
                         <TableRow key={s.id}>
-                          <TableCell className="font-mono text-xs">
-                            {s.branchId}
-                          </TableCell>
+                          <TableCell>{s.warehouseName ?? '—'}</TableCell>
                           <TableCell>{s.quantity}</TableCell>
                           <TableCell>{s.avgCost}</TableCell>
                           <TableCell>{s.rack ?? '—'}</TableCell>
