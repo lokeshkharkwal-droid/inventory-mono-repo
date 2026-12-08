@@ -25,7 +25,9 @@ export interface MasterImportSummary {
 }
 
 /** Browse importable masters (business JWT). */
-export function useInfiniteMasterProducts(params: { search?: string } = {}) {
+export function useInfiniteMasterProducts(
+  params: { search?: string; limit?: number } = {},
+) {
   return useInfiniteList<MasterProduct>(['master-products'], '/master-products', params);
 }
 
