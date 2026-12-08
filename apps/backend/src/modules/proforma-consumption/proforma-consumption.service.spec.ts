@@ -29,7 +29,10 @@ function makePrisma(fx: {
   stock: Record<string, number>; // productId -> on-hand
   alerts: Record<string, number>; // productId -> alert qty
 }) {
-  return {
+  const mock = {
+    // The service runs its reads inside `withTenant`; the mock doubles as the tx.
+    withTenant: (_tenantId: string, work: (tx: unknown) => unknown) =>
+      work(mock),
     inventoryProformaRelation: {
       findMany: jest.fn(
         ({
@@ -101,7 +104,8 @@ function makePrisma(fx: {
         ),
       ),
     },
-  } as unknown as PrismaService;
+  };
+  return mock as unknown as PrismaService;
 }
 
 const stockStub = {} as unknown as ProductStockService;
