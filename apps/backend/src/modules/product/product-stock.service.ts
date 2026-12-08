@@ -129,11 +129,14 @@ export class ProductStockService {
 
   /**
    * Per-variant on-hand stock for a product across branches (EZHT
-   * `warehouses_products_variants`). Returns each variant with its branch rows.
+   * `warehouses_products_variants`). Returns each variant with its branch rows,
+   * each carrying the human-readable branch (warehouse) name resolved via the
+   * kalnostics integration so the UI shows the name, not the UUID (unknown/
+   * unreachable ids fall back to null).
    */
   async getVariantStock(productId: string, tenantId: string) {
     await this.productService.findById(productId, tenantId); // 404 if not in tenant
-    return this.prisma.inventoryProductVariant.findMany({
+    const variants = await this.prisma.inventoryProductVariant.findMany({
       where: { productId, tenantId, deletedAt: null },
       select: {
         id: true,
@@ -145,6 +148,17 @@ export class ProductStockService {
       },
       orderBy: { name: 'asc' },
     });
+    const branchMap = await resolveWarehouseNameMap(
+      this.branchClient,
+      variants.flatMap((v) => v.warehouseStocks.map((w) => w.branchId)),
+    );
+    return variants.map((v) => ({
+      ...v,
+      warehouseStocks: v.warehouseStocks.map((w) => ({
+        ...w,
+        warehouseName: w.branchId ? (branchMap.get(w.branchId) ?? null) : null,
+      })),
+    }));
   }
 
   /**

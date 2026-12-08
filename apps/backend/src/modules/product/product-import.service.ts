@@ -115,7 +115,9 @@ export class ProductImportService {
       unitId,
       taxRateId,
       manufacturerId,
-      packSize: row.packSize,
+      // Pack size is required on products; default to a pack of one when the CSV
+      // cell is blank so imports keep working.
+      packSize: row.packSize || '1',
       salesMethod: mapSalesMethod(row.salesMethod),
       packCost: row.packCost,
       cost: row.cost,

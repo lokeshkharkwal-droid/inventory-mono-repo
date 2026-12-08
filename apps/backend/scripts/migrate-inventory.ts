@@ -311,6 +311,8 @@ async function main(): Promise<void> {
         code: str(row.code) ?? `P-${legacyId}`,
         name: str(row.name) ?? `Product ${legacyId}`,
         categoryId,
+        // packSize is required on create; carry the legacy value, default to '1'.
+        packSize: str(row.pack_size) ?? '1',
         unitId: unitMap.get(String(row.unit)),
         brandId: brandMap.get(String(row.brand)),
         taxRateId: taxMap.get(String(row.tax_rate)),

@@ -301,7 +301,13 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
     });
   };
 
-  const packSizeReg = register('packSize');
+  // Pack size is required and must be greater than 0 — unit cost/MRP are derived
+  // from it and the sale "Pack" sales method prices/deducts stock by whole packs.
+  const packSizeReg = register('packSize', {
+    required: 'Pack size is required',
+    validate: (v) =>
+      Number(v) > 0 || 'Pack size must be a number greater than 0',
+  });
   const packCostReg = register('packCost', {
     min: { value: 0, message: 'Cannot be negative' },
   });
@@ -662,6 +668,7 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
             <Label htmlFor="packSize">Pack size</Label>
             <Input
               id="packSize"
+              aria-invalid={!!errors.packSize}
               {...packSizeReg}
               onChange={(e) => {
                 void packSizeReg.onChange(e);
@@ -669,6 +676,7 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
                 recalcUnit('price', getValues('packMrp'), e.target.value);
               }}
             />
+            <FieldError message={errors.packSize?.message} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="salesMethod">Sales method</Label>

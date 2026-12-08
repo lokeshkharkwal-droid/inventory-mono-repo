@@ -302,7 +302,9 @@ async function main() {
       // ── Products ──
       console.log('Products…');
       type P = Parameters<ProductService['create']>[1];
-      const productDefs: Array<P & { _sub?: string; _brand?: string; _tax: string; _unit: string; _cat: string }> = [
+      // packSize is required on create but irrelevant to these per-unit seed items,
+      // so it's optional here and defaulted to '1' at the create call below.
+      const productDefs: Array<Omit<P, 'packSize'> & { packSize?: string; _sub?: string; _brand?: string; _tax: string; _unit: string; _cat: string }> = [
         { code: 'P-AMOX500', name: 'Amoxicillin 500mg Capsule', genericName: 'Amoxicillin', strength: '500mg', hsnCode: '30041010', cost: 65, price: 98, alertQuantity: 20, _cat: 'MED', _sub: 'MED-ABX', _brand: 'CIPLA', _tax: 'GST12', _unit: 'STRIP', categoryId: '' },
         { code: 'P-AZI500', name: 'Azithromycin 500mg Tablet', genericName: 'Azithromycin', strength: '500mg', hsnCode: '30042019', cost: 72, price: 115, alertQuantity: 15, _cat: 'MED', _sub: 'MED-ABX', _brand: 'CIPLA', _tax: 'GST12', _unit: 'STRIP', categoryId: '' },
         { code: 'P-PCM650', name: 'Paracetamol 650mg Tablet', genericName: 'Paracetamol', strength: '650mg', hsnCode: '30049099', cost: 18, price: 32, alertQuantity: 50, _cat: 'MED', _sub: 'MED-ANL', _brand: 'GSK', _tax: 'GST12', _unit: 'STRIP', categoryId: '' },
@@ -327,6 +329,7 @@ async function main() {
         const r = await step('product', d.code, () =>
           g(ProductService).create(T, {
             ...dto,
+            packSize: dto.packSize ?? '1',
             categoryId: must(cats[_cat], _cat),
             subCategoryId: _sub ? subs[_sub] : undefined,
             brandId: _brand ? brands[_brand] : undefined,

@@ -127,6 +127,8 @@ export class ProductTemplateService {
       code: dto.code ?? tpl.code ?? `TPL-${tpl.id.slice(0, 6)}`,
       name: tpl.name,
       categoryId: dto.categoryId,
+      // Pack size is required on products; templates are per-unit, so default to 1.
+      packSize: '1',
       price: tpl.price.toNumber(),
       cost: tpl.cost.toNumber(),
       hsnCode: tpl.hsnCode ?? undefined,
