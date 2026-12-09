@@ -9,6 +9,7 @@ import { PrintButton } from '@/components/shared/PrintButton';
 import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
 import { useRowSelection, BulkPdfBar } from '@/components/shared/bulk-pdf';
 import { exportCsv } from '@/lib/csv';
+import { formatDateTime } from '@/lib/datetime';
 import { openCombinedPdf, printRowsAsPdf } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
 import { useBranchOptions } from '@/features/_shared/branches';
@@ -73,7 +74,7 @@ export function ReceivedRequisitionsPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'Reference' },
     {
@@ -238,7 +239,7 @@ export function ReceivedRequisitionsPage() {
             rows
               .filter((r) => sel.selectedIds.has(r.id))
               .map((r) => [
-                new Date(r.date).toLocaleString(),
+                formatDateTime(r.date),
                 r.reference,
                 branchName(r.fromBranchId),
                 branchName(r.branchId),

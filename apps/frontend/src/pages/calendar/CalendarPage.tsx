@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
 import { LottieLoader } from '@/components/LottieLoader';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useCalendarEvents,
   useCreateEvent,
@@ -128,7 +129,7 @@ export function CalendarPage() {
                   )}
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  {new Date(e.startAt).toLocaleString()}
+                  {formatDateTime(e.startAt)}
                 </span>
                 <Button
                   variant="ghost"

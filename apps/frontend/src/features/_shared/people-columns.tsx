@@ -2,6 +2,7 @@ import {
   StatusPill,
   type PeopleColumn,
 } from '@/components/shared/PeopleListPage';
+import { formatCalendarDate } from '@/lib/datetime';
 
 /** Status column shared by every People list (pill, sort, Active/Inactive filter). */
 export function statusColumn<T extends { isActive: boolean }>(): PeopleColumn<T> {
@@ -20,6 +21,6 @@ export function statusColumn<T extends { isActive: boolean }>(): PeopleColumn<T>
 export const orDash = (v: string | number | null | undefined): string =>
   v === null || v === undefined || v === '' ? '—' : String(v);
 
-/** `YYYY-MM-DD…` → the local short date, or an em dash. */
+/** `YYYY-MM-DD…` → a pure calendar date (no time-zone shift), or an em dash. */
 export const shortDate = (v: string | null | undefined): string =>
-  v ? new Date(v).toLocaleDateString() : '—';
+  formatCalendarDate(v);

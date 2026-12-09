@@ -48,6 +48,19 @@ import {
 const D = (v: number | string | Prisma.Decimal) => new Prisma.Decimal(v);
 
 /**
+ * Individual stock units a sale line removes from inventory. When the product's
+ * sales method is PACK the line quantity counts whole packs (priced at the pack
+ * price), so the units that actually leave the batch/warehouse are
+ * `packs × packSize`. Individual-method lines already carry a per-unit quantity.
+ * Batches and warehouse balances are always kept in individual units.
+ */
+const stockUnitsFor = (
+  p: { salesMethod: string | null; packSize: string | null },
+  qty: Prisma.Decimal,
+): Prisma.Decimal =>
+  p.salesMethod === 'PACK' ? qty.mul(D(Number(p.packSize) || 1)) : qty;
+
+/**
  * A line ready to persist, zipped from the DTO + computed money. Uses the
  * *unchecked* create input so the scalar `batchId` foreign key can be set directly
  * (the checked variant would require a nested `batch: { connect }`).
@@ -118,6 +131,8 @@ export class SaleService {
     lines: PersistedSaleLine[];
     totals: ComputedOrder;
     stockTracked: boolean[];
+    /** Individual units each line removes from stock (pack-aware; see stockUnitsFor). */
+    stockUnits: Prisma.Decimal[];
   }> {
     const resolved = await Promise.all(
       dto.items.map(async (item) => {
@@ -182,6 +197,13 @@ export class SaleService {
     const lines: PersistedSaleLine[] = resolved.map(
       ({ item, product, batch, cost }, i) => {
         const c = totals.lines[i]!;
+        // PACK sales method sells whole packs: quantity counts packs and price is
+        // the pack price, so the stored COGS must be the PACK cost (per-unit × pack
+        // size) to keep `cost × quantity` = true cost of goods sold.
+        const lineCost =
+          product.salesMethod === 'PACK'
+            ? cost.mul(D(Number(product.packSize) || 1))
+            : cost;
         return {
           tenantId,
           productId: product.id,
@@ -192,7 +214,7 @@ export class SaleService {
           price: D(item.price),
           realUnitPrice: c.realUnitPrice,
           netUnitPrice: c.netUnitPrice,
-          cost,
+          cost: lineCost,
           taxRate: D(item.taxRate ?? 0),
           taxAmount: c.taxAmount,
           taxMethod: item.taxInclusive ? '1' : '0',
@@ -216,7 +238,10 @@ export class SaleService {
     );
 
     const stockTracked = resolved.map(({ product }) => product.isStockTracked);
-    return { lines, totals, stockTracked };
+    const stockUnits = resolved.map(({ product }, i) =>
+      stockUnitsFor(product, totals.lines[i]!.quantity),
+    );
+    return { lines, totals, stockTracked, stockUnits };
   }
 
   /** Header money/meta columns shared by create + update. */
@@ -273,11 +298,8 @@ export class SaleService {
     const warehouse = await this.resolveWarehouse(branchId, dto.warehouseId);
     await this.customerService.findById(dto.customerId, tenantId);
 
-    const { lines, totals, stockTracked } = await this.buildSaleLines(
-      tenantId,
-      warehouse,
-      dto,
-    );
+    const { lines, totals, stockTracked, stockUnits } =
+      await this.buildSaleLines(tenantId, warehouse, dto);
     const status = dto.status ?? 'COMPLETED';
     const date = dto.date ? new Date(dto.date) : new Date();
     const reference =
@@ -317,13 +339,15 @@ export class SaleService {
         for (let i = 0; i < lines.length; i++) {
           const l = lines[i]!;
           if (!stockTracked[i]) continue; // services carry no stock
+          // Individual units leaving stock (packs × packSize for PACK lines).
+          const units = stockUnits[i]!;
           if (l.batchId) {
             await this.batchService.consume(tx, {
               tenantId,
               branchId: warehouse,
               productId: l.productId,
               batchId: l.batchId,
-              quantity: l.quantity,
+              quantity: units,
               blockExpired,
             });
           }
@@ -331,7 +355,7 @@ export class SaleService {
             tenantId,
             branchId: warehouse,
             productId: l.productId,
-            delta: l.quantity.negated(),
+            delta: units.negated(),
           });
           // Decrement the specific variant's branch stock when the line targets one
           // (EZHT `warehouses_products_variants`), kept in lock-step with the total.
@@ -340,7 +364,7 @@ export class SaleService {
               tenantId,
               branchId: warehouse,
               variantId: l.optionId,
-              delta: l.quantity.negated(),
+              delta: units.negated(),
             });
           }
         }
@@ -583,28 +607,32 @@ export class SaleService {
     );
     await this.customerService.findById(dto.customerId, tenantId);
 
-    const { lines, totals, stockTracked } = await this.buildSaleLines(
-      tenantId,
-      warehouse,
-      dto,
-    );
+    const { lines, totals, stockTracked, stockUnits } =
+      await this.buildSaleLines(tenantId, warehouse, dto);
     const newStatus =
       dto.status ?? (existing.status as 'COMPLETED' | 'PENDING');
     const date = dto.date ? new Date(dto.date) : existing.date;
     const blockExpired = await this.isExpiredSaleBlocked(tenantId, warehouse);
 
-    // Stock-tracked flags for the previous items, so the reverse mirrors exactly
-    // what the original sale decremented.
+    // Stock-tracked flags + sales method/pack size for the previous items, so the
+    // reverse mirrors exactly what the original sale decremented (PACK lines removed
+    // packs × packSize individual units).
     const prevProductIds = [...new Set(existing.items.map((i) => i.productId))];
     const prevProducts = prevProductIds.length
       ? await this.prisma.inventoryProduct.findMany({
           where: { tenantId, id: { in: prevProductIds } },
-          select: { id: true, isStockTracked: true },
+          select: {
+            id: true,
+            isStockTracked: true,
+            salesMethod: true,
+            packSize: true,
+          },
         })
       : [];
     const prevTracked = new Map(
       prevProducts.map((p) => [p.id, p.isStockTracked]),
     );
+    const prevProductById = new Map(prevProducts.map((p) => [p.id, p]));
 
     return this.prisma.withTenant(tenantId, async (tx) => {
       // 1. Reverse the previous outbound movement if the sale had removed stock —
@@ -612,15 +640,21 @@ export class SaleService {
       if (existing.status === 'COMPLETED') {
         for (const l of existing.items) {
           if (!prevTracked.get(l.productId)) continue;
+          // Restore the same individual units the sale removed: PACK lines stored
+          // quantity in packs, so re-expand via the product's pack size.
+          const prevProduct = prevProductById.get(l.productId);
+          const units = prevProduct
+            ? stockUnitsFor(prevProduct, D(l.quantity))
+            : D(l.quantity);
           await this.batchService.restore(tx, {
             batchId: l.batchId,
-            quantity: D(l.quantity),
+            quantity: units,
           });
           await this.stockService.applyDelta(tx, {
             tenantId,
             branchId: existing.branchId,
             productId: l.productId,
-            delta: D(l.quantity),
+            delta: units,
           });
           // Restore the variant's branch stock too (allow negative — a reversal
           // must never be blocked).
@@ -629,7 +663,7 @@ export class SaleService {
               tenantId,
               branchId: existing.branchId,
               variantId: l.optionId,
-              delta: D(l.quantity),
+              delta: units,
               allowNegative: true,
             });
           }
@@ -642,13 +676,15 @@ export class SaleService {
         for (let i = 0; i < lines.length; i++) {
           const l = lines[i]!;
           if (!stockTracked[i]) continue;
+          // Individual units leaving stock (packs × packSize for PACK lines).
+          const units = stockUnits[i]!;
           if (l.batchId) {
             await this.batchService.consume(tx, {
               tenantId,
               branchId: warehouse,
               productId: l.productId,
               batchId: l.batchId,
-              quantity: l.quantity,
+              quantity: units,
               blockExpired,
             });
           }
@@ -656,14 +692,14 @@ export class SaleService {
             tenantId,
             branchId: warehouse,
             productId: l.productId,
-            delta: l.quantity.negated(),
+            delta: units.negated(),
           });
           if (l.optionId) {
             await this.stockService.applyVariantDelta(tx, {
               tenantId,
               branchId: warehouse,
               variantId: l.optionId,
-              delta: l.quantity.negated(),
+              delta: units.negated(),
             });
           }
         }

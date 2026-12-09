@@ -3,9 +3,11 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -210,7 +212,16 @@ export class CreateProductDto {
   isSerialized?: boolean;
 
   // ── EZHT business add-product parity ──
-  @IsOptional() @IsString() @MaxLength(100) packSize?: string;
+  // Pack size is REQUIRED: unit cost/MRP are derived as pack ÷ pack size, and the
+  // sale "Pack" sales method prices/deducts stock by whole packs — both need a
+  // valid pack size. Must be a number greater than 0.
+  @IsString()
+  @IsNotEmpty({ message: 'Pack size is required' })
+  @MaxLength(100)
+  @Matches(/^(?!0+(?:\.0+)?$)\d+(?:\.\d+)?$/, {
+    message: 'Pack size must be a number greater than 0',
+  })
+  packSize!: string;
   @IsOptional() @IsIn(['INDIVIDUAL', 'PACK']) salesMethod?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) packCost?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) packMrp?: number;

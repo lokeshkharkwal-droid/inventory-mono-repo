@@ -270,11 +270,15 @@ export class ProductService {
 
   /**
    * Paginated, filterable product list. Products are tenant-level (every product
-   * is listed for the tenant), but quantity/pricing/batch values are scoped to the
-   * caller's **active branch** (`branchId`): we read only that branch's warehouse
-   * row and fall back to the product's tenant-level defaults when the branch has no
-   * stock yet. Cross-branch quantities are never summed. A null `branchId` (a
-   * tenant-level profile with no active branch) yields zero/empty branch inventory.
+   * is listed for the tenant); pricing/batch/rack values are scoped to the caller's
+   * **active branch** (`branchId`): we read only that branch's warehouse row and
+   * fall back to the product's tenant-level defaults when the branch has no stock
+   * yet.
+   *
+   * Quantity is branch-specific when a branch is active, but **organization-wide**
+   * when `branchId` is null (a tenant-level "Organization-wide" profile with no
+   * active branch): the quantity is then the sum of on-hand stock across every
+   * branch of the tenant. Branch-specific stock math is unchanged.
    */
   async findAll(
     tenantId: string,
@@ -297,6 +301,10 @@ export class ProductService {
     if (query.brandId) where.brandId = query.brandId;
     if (query.status === 'active') where.isActive = true;
     if (query.status === 'inactive') where.isActive = false;
+
+    // No active branch ⇒ the "Organization-wide" profile: quantity is summed
+    // across every branch (below). A real branch keeps the single-branch read.
+    const isOrgWide = branchId == null;
 
     const [rows, total] = await this.prisma.$transaction(async (tx) => {
       const items = await tx.inventoryProduct.findMany({
@@ -349,15 +357,29 @@ export class ProductService {
       return [items, count] as const;
     });
 
+    // Organization-wide quantity: when there is no active branch, sum each
+    // product's on-hand stock across ALL branches of the tenant in a single
+    // grouped query (keyed by productId for the current page).
+    const orgQtyByProduct = isOrgWide
+      ? await this.sumStockAcrossBranches(
+          tenantId,
+          rows.map((r) => r.id),
+        )
+      : null;
+
     // EZHT parity: the four money columns (Unit Cost, Unit MRP, Product Cost,
     // Product MRP) always show the product-level values (`cost`/`price`/`packCost`/
     // `packMrp`) — EZHT's listing joins the warehouse only for quantity/rack, never for
-    // pricing. Quantity/rack/batch remain scoped to the caller's active branch.
+    // pricing. Rack/batch remain scoped to the active branch; quantity is the active
+    // branch's on-hand, or the organization-wide total when no branch is active.
     const data = rows.map(({ warehouseStocks, taxRate, ...p }) => {
       const stock = warehouseStocks[0] ?? null;
       return {
         ...p,
-        quantity: stock?.quantity ?? new Prisma.Decimal(0),
+        quantity:
+          orgQtyByProduct?.get(p.id) ??
+          stock?.quantity ??
+          new Prisma.Decimal(0),
         rack: stock?.rack ?? null,
         cost: p.cost,
         price: p.price,
@@ -374,6 +396,34 @@ export class ProductService {
     });
 
     return { data, total, page, limit };
+  }
+
+  /**
+   * Sum on-hand stock across every branch of the tenant for the given products
+   * (one grouped query), keyed by productId — the "Organization-wide" quantity
+   * used by {@link findAll} when there is no active branch. Products with no
+   * stock rows are simply absent from the map (callers default them to 0).
+   */
+  private async sumStockAcrossBranches(
+    tenantId: string,
+    productIds: string[],
+  ): Promise<Map<string, Prisma.Decimal>> {
+    if (productIds.length === 0) return new Map();
+    const grouped = await this.prisma.inventoryWarehouseProduct.groupBy({
+      by: ['productId'],
+      where: {
+        tenantId,
+        deletedAt: null,
+        productId: { in: productIds },
+      },
+      _sum: { quantity: true },
+    });
+    return new Map(
+      grouped.map((g) => [
+        g.productId,
+        g._sum.quantity ?? new Prisma.Decimal(0),
+      ]),
+    );
   }
 
   /** Fetch one product with its references + variants. */

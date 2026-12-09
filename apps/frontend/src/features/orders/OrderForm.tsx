@@ -43,6 +43,8 @@ interface LineRow {
   productName?: string;
   productCode?: string;
   optionId?: string;
+  /** Product's sales method (sales only): 'INDIVIDUAL' prices per unit, 'PACK' per pack. */
+  salesMethod: string;
   quantity: string;
   unitPrice: string;
   discount: string;
@@ -102,6 +104,7 @@ const EMPTY_ROW: LineRow = {
   productName: '',
   productCode: '',
   optionId: '',
+  salesMethod: 'INDIVIDUAL',
   quantity: '1',
   unitPrice: '0',
   discount: '0',
@@ -718,7 +721,8 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                     <th className="px-1">HSN Code</th>
                     <th className="px-1">Pack Quantity</th>
                     <th className="px-1">Quantity</th>
-                    <th className="px-1">Discount</th>
+                    <th className="px-1 text-right">Price</th>
+                    <th className="px-1">Discount (₹ / %)</th>
                     <th className="px-1">Tax</th>
                   </>
                 ) : (
@@ -730,7 +734,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                     <th className="px-1">Free Pack Quantity</th>
                     <th className="px-1">Rate</th>
                     <th className="px-1">MRP</th>
-                    <th className="px-1">Discount</th>
+                    <th className="px-1">Discount (₹ / %)</th>
                     <th className="px-1 text-right">Product Tax</th>
                   </>
                 )}
@@ -750,10 +754,18 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                         value={watchedItems[i]?.productName ?? ''}
                         warehouseId={live.warehouseId || undefined}
                         onPick={(r) => {
+                          // Pack sales method prices by the whole pack: show the pack
+                          // price as the line rate and let Quantity mean "packs".
+                          // Individual keeps the per-unit price and unit quantity.
+                          const isPack = r.salesMethod === 'PACK';
                           setValue(`items.${i}.productId`, r.productId);
                           setValue(`items.${i}.productName`, r.productName);
                           setValue(`items.${i}.productCode`, r.productCode ?? '');
                           setValue(`items.${i}.optionId`, r.optionId ?? '');
+                          setValue(
+                            `items.${i}.salesMethod`,
+                            r.salesMethod ?? 'INDIVIDUAL',
+                          );
                           setValue(`items.${i}.batchId`, r.batchId);
                           setValue(
                             `items.${i}.batchNo`,
@@ -770,7 +782,10 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                           );
                           setValue(`items.${i}.packQuantity`, '1');
                           setValue(`items.${i}.quantity`, '1');
-                          setValue(`items.${i}.unitPrice`, String(r.price ?? 0));
+                          setValue(
+                            `items.${i}.unitPrice`,
+                            String(isPack ? (r.packMrp ?? 0) : (r.price ?? 0)),
+                          );
                           setValue(
                             `items.${i}.mrp`,
                             r.mrp != null ? String(r.mrp) : '',
@@ -858,10 +873,14 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                         />
                       </td>
                       <td className="px-1" style={{ width: 90 }}>
+                        {/* Locked once a product is picked — Quantity is the editable
+                            driver (packs in Pack mode, units in Individual mode). */}
                         <Input
                           type="number"
                           step="any"
                           className={inputSm}
+                          readOnly={!!watchedItems[i]?.productId}
+                          tabIndex={watchedItems[i]?.productId ? -1 : undefined}
                           {...register(`items.${i}.packQuantity`)}
                         />
                       </td>
@@ -873,10 +892,25 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                           {...register(`items.${i}.quantity`)}
                         />
                       </td>
+                      <td
+                        className="px-1 text-right tabular-nums"
+                        style={{ width: 90 }}
+                      >
+                        {/* Unit-of-sale price: per-unit (Individual) or full pack
+                            (Pack). Read-only — sourced from the product. */}
+                        <Input
+                          type="number"
+                          step="any"
+                          className={`${inputSm} text-right`}
+                          readOnly
+                          tabIndex={-1}
+                          {...register(`items.${i}.unitPrice`)}
+                        />
+                      </td>
                       <td className="px-1" style={{ width: 80 }}>
                         <Input
                           className={inputSm}
-                          placeholder="0 or 5%"
+                          placeholder="₹10 or 10%"
                           {...register(`items.${i}.discount`)}
                         />
                       </td>
@@ -962,7 +996,7 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
                       <td className="px-1" style={{ width: 80 }}>
                         <Input
                           className={inputSm}
-                          placeholder="0 or 5%"
+                          placeholder="₹10 or 10%"
                           {...register(`items.${i}.discount`)}
                         />
                       </td>
@@ -1011,8 +1045,11 @@ export function OrderForm({ mode, editId, fromQuoteId }: Props) {
               </div>
             )}
             <div className="space-y-1.5">
-              <Label>Order discount</Label>
-              <Input placeholder="0 or 5%" {...register('orderDiscount')} />
+              <Label>Order Discount (₹ / %)</Label>
+              <Input
+                placeholder="Enter amount or percentage (e.g. 10 or 10%)"
+                {...register('orderDiscount')}
+              />
             </div>
             {isSale && (
               <div className="space-y-1.5">

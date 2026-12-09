@@ -263,6 +263,7 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
     control,
     watch,
     setValue,
+    getValues,
     setError,
     formState: { errors },
   } = useForm<FormValues>({ defaultValues: EMPTY, mode: 'onTouched' });
@@ -279,6 +280,40 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
 
   const imageUrl = watch('imageUrl');
   const galleryImageUrls = watch('galleryImageUrls');
+
+  // ── Derived unit pricing ──
+  // Unit Cost = Pack Cost ÷ Pack Size and Unit MRP = Pack MRP ÷ Pack Size,
+  // recomputed live as the user edits Pack Size / Pack Cost / Pack MRP. A blank
+  // or non-positive pack size leaves the unit field untouched (no division by
+  // zero); blank numerators resolve to 0.
+  const recalcUnit = (
+    target: 'cost' | 'price',
+    packValue: string,
+    packSizeValue: string,
+  ) => {
+    const size = Number.parseFloat(packSizeValue);
+    const pack = Number.parseFloat(packValue);
+    if (!Number.isFinite(size) || size <= 0) return;
+    const unit = (Number.isFinite(pack) ? pack : 0) / size;
+    setValue(target, String(Math.round(unit * 10000) / 10000), {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+  };
+
+  // Pack size is required and must be greater than 0 — unit cost/MRP are derived
+  // from it and the sale "Pack" sales method prices/deducts stock by whole packs.
+  const packSizeReg = register('packSize', {
+    required: 'Pack size is required',
+    validate: (v) =>
+      Number(v) > 0 || 'Pack size must be a number greater than 0',
+  });
+  const packCostReg = register('packCost', {
+    min: { value: 0, message: 'Cannot be negative' },
+  });
+  const packMrpReg = register('packMrp', {
+    min: { value: 0, message: 'Cannot be negative' },
+  });
 
   useEffect(() => {
     if (product) {
@@ -631,7 +666,17 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="packSize">Pack size</Label>
-            <Input id="packSize" {...register('packSize')} />
+            <Input
+              id="packSize"
+              aria-invalid={!!errors.packSize}
+              {...packSizeReg}
+              onChange={(e) => {
+                void packSizeReg.onChange(e);
+                recalcUnit('cost', getValues('packCost'), e.target.value);
+                recalcUnit('price', getValues('packMrp'), e.target.value);
+              }}
+            />
+            <FieldError message={errors.packSize?.message} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="salesMethod">Sales method</Label>
@@ -769,9 +814,11 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
               type="number"
               step="any"
               aria-invalid={!!errors.packCost}
-              {...register('packCost', {
-                min: { value: 0, message: 'Cannot be negative' },
-              })}
+              {...packCostReg}
+              onChange={(e) => {
+                void packCostReg.onChange(e);
+                recalcUnit('cost', e.target.value, getValues('packSize'));
+              }}
             />
             <FieldError message={errors.packCost?.message} />
           </div>
@@ -795,9 +842,11 @@ export function ProductForm({ product, onSaved, onCancel }: Props) {
               type="number"
               step="any"
               aria-invalid={!!errors.packMrp}
-              {...register('packMrp', {
-                min: { value: 0, message: 'Cannot be negative' },
-              })}
+              {...packMrpReg}
+              onChange={(e) => {
+                void packMrpReg.onChange(e);
+                recalcUnit('price', e.target.value, getValues('packSize'));
+              }}
             />
             <FieldError message={errors.packMrp?.message} />
           </div>

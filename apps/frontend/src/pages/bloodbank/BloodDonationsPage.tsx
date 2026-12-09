@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteDonations,
   useCreateDonation,
@@ -85,7 +86,7 @@ export function BloodDonationsPage() {
     {
       key: 'collectedAt',
       header: 'Collected',
-      render: (r) => new Date(r.collectedAt).toLocaleDateString(),
+      render: (r) => formatDate(r.collectedAt),
     },
     {
       key: 'status',

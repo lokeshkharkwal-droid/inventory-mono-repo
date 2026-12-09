@@ -2,6 +2,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/app/providers/AuthProvider';
 import { QueryProvider } from '@/app/providers/QueryProvider';
 import { I18nProvider } from '@/app/providers/I18nProvider';
+import { TenantConfigProvider } from '@/app/providers/TenantConfigProvider';
 import { AppRouter } from '@/app/router/AppRouter';
 import { GlobalLoadingOverlay } from '@/components/GlobalLoadingOverlay';
 
@@ -11,10 +12,13 @@ export default function App() {
     <I18nProvider>
       <QueryProvider>
         <AuthProvider>
-          <AppRouter />
-          <Toaster richColors position="top-right" />
-          {/* Branded loader shown whenever any API request is in flight. */}
-          <GlobalLoadingOverlay />
+          {/* Loads the business time zone / date format so every date renders business-local, not UTC. */}
+          <TenantConfigProvider>
+            <AppRouter />
+            <Toaster richColors position="top-right" />
+            {/* Branded loader shown whenever any API request is in flight. */}
+            <GlobalLoadingOverlay />
+          </TenantConfigProvider>
         </AuthProvider>
       </QueryProvider>
     </I18nProvider>

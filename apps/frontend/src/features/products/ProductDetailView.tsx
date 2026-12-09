@@ -242,9 +242,7 @@ export function ProductDetailView({ productId }: { productId: string }) {
                   ) : (
                     stock!.map((s) => (
                       <TableRow key={s.id}>
-                        <TableCell className="font-mono text-xs">
-                          {s.branchId}
-                        </TableCell>
+                        <TableCell>{s.warehouseName ?? '—'}</TableCell>
                         <TableCell className="text-right">
                           {String(s.quantity)}
                         </TableCell>

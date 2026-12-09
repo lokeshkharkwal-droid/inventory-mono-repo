@@ -29,6 +29,19 @@ export class PurchaseReturnController {
     return this.service.findAll(tenantId, query);
   }
 
+  /**
+   * Per-line returnable summary for a purchase (purchased / returned / remaining),
+   * used by the return form to cap each line. Declared before `:id` so the static
+   * `returnable` segment isn't swallowed by the id param route.
+   */
+  @Get('returnable/:purchaseId')
+  getReturnable(
+    @Param('purchaseId') purchaseId: string,
+    @CurrentTenant() tenantId: string,
+  ) {
+    return this.service.getReturnable(purchaseId, tenantId);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentTenant() tenantId: string) {
     return this.service.findById(id, tenantId);

@@ -1,4 +1,5 @@
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { formatDateTime } from '@/lib/datetime';
 import { useInfiniteDeliveries, type DeliveryRow } from '@/features/returns/api';
 import { DeliveryActionsMenu } from '@/features/sales/DeliveryActionsMenu';
 
@@ -17,7 +18,7 @@ export function DeliveriesPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'DO Reference No' },
     {

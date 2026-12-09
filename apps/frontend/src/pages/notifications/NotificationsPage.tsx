@@ -5,6 +5,7 @@ import { Check, CheckCheck, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LottieLoader } from '@/components/LottieLoader';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useInfiniteNotifications,
   useMarkRead,
@@ -94,7 +95,7 @@ export function NotificationsPage() {
                       {nn.type}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(nn.createdAt).toLocaleString()}
+                      {formatDateTime(nn.createdAt)}
                     </span>
                   </div>
                   <p className="font-medium">{nn.title}</p>

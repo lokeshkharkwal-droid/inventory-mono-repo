@@ -372,15 +372,19 @@ export class ProformaService {
     query: ProformaRelationQueryDto = {},
   ) {
     await this.findById(id, tenantId);
-    return this.prisma.inventoryProformaRelation.findMany({
-      where: {
-        proformaId: id,
-        tenantId,
-        deletedAt: null,
-        ...(query.type ? { entityType: query.type } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    // `inventory_proforma_relations` is FORCE RLS (migration 0043): set the tenant
+    // GUC explicitly so this works regardless of the global RLS_ENABLED flag.
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryProformaRelation.findMany({
+        where: {
+          proformaId: id,
+          tenantId,
+          deletedAt: null,
+          ...(query.type ? { entityType: query.type } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    );
   }
 
   /**
@@ -404,50 +408,56 @@ export class ProformaService {
       throw new ProformaRelationTypeNotEnabledException(dto.entityType);
     }
 
-    const existing = await this.prisma.inventoryProformaRelation.findFirst({
-      where: {
-        proformaId: id,
-        tenantId,
-        entityType: dto.entityType,
-        entityId: dto.entityId,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (existing && existing.deletedAt === null) return existing;
-    if (existing) {
-      return this.prisma.inventoryProformaRelation.update({
-        where: { id: existing.id },
-        data: { deletedAt: null, label: dto.label ?? existing.label },
+    // FORCE RLS table (0043): run the lookup + write with the tenant GUC set.
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const existing = await tx.inventoryProformaRelation.findFirst({
+        where: {
+          proformaId: id,
+          tenantId,
+          entityType: dto.entityType,
+          entityId: dto.entityId,
+        },
+        orderBy: { createdAt: 'desc' },
       });
-    }
+      if (existing && existing.deletedAt === null) return existing;
+      if (existing) {
+        return tx.inventoryProformaRelation.update({
+          where: { id: existing.id },
+          data: { deletedAt: null, label: dto.label ?? existing.label },
+        });
+      }
 
-    return this.prisma.inventoryProformaRelation.create({
-      data: {
-        tenantId,
-        // A `branch` mapping stores the branch it targets; other kinds record the
-        // caller's active branch purely as provenance.
-        branchId: dto.entityType === 'branch' ? dto.entityId : branchId,
-        proformaId: id,
-        entityType: dto.entityType,
-        entityId: dto.entityId,
-        label: dto.label,
-        createdBy: actorId,
-      },
+      return tx.inventoryProformaRelation.create({
+        data: {
+          tenantId,
+          // A `branch` mapping stores the branch it targets; other kinds record
+          // the caller's active branch purely as provenance.
+          branchId: dto.entityType === 'branch' ? dto.entityId : branchId,
+          proformaId: id,
+          entityType: dto.entityType,
+          entityId: dto.entityId,
+          label: dto.label,
+          createdBy: actorId,
+        },
+      });
     });
   }
 
   /** Soft-delete a proforma mapping (tenant-scoped). */
   async removeRelation(id: string, relationId: string, tenantId: string) {
     await this.findById(id, tenantId);
-    const relation = await this.prisma.inventoryProformaRelation.findFirst({
-      where: { id: relationId, proformaId: id, tenantId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!relation) throw new ProformaRelationNotFoundException(relationId);
-    return this.prisma.inventoryProformaRelation.update({
-      where: { id: relationId },
-      data: { deletedAt: new Date() },
-      select: { id: true, deletedAt: true },
+    // FORCE RLS table (0043): run with the tenant GUC set.
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const relation = await tx.inventoryProformaRelation.findFirst({
+        where: { id: relationId, proformaId: id, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!relation) throw new ProformaRelationNotFoundException(relationId);
+      return tx.inventoryProformaRelation.update({
+        where: { id: relationId },
+        data: { deletedAt: new Date() },
+        select: { id: true, deletedAt: true },
+      });
     });
   }
 }

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteAdmissions,
   useAdmit,
@@ -92,7 +93,7 @@ export function IpdAdmissionsPage() {
     {
       key: 'admittedAt',
       header: 'Admitted',
-      render: (r) => new Date(r.admittedAt).toLocaleDateString(),
+      render: (r) => formatDate(r.admittedAt),
     },
     { key: 'status', header: 'Status' },
     {

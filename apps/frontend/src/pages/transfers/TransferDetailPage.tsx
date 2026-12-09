@@ -14,6 +14,7 @@ import { EzhtSkin } from '@/components/shared/EzhtSkin';
 import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
 import { Barcode } from '@/components/shared/Barcode';
 import { QrCode } from '@/components/shared/QrCode';
+import { formatCalendarDate, formatDateTime } from '@/lib/datetime';
 import { openPrintDocument, openPrintDocumentPost } from '@/lib/print';
 import { useBranchOptions } from '@/features/_shared/branches';
 import { openTransferPdf, useTransfer } from '@/features/transfers/api';
@@ -112,7 +113,7 @@ export function TransferDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4">
           <div className="grid flex-1 gap-4 md:grid-cols-3">
             <Field label="Reference" value={t.reference} />
-            <Field label="Date" value={new Date(t.date).toLocaleString()} />
+            <Field label="Date" value={formatDateTime(t.date)} />
             <Field label="Status" value={t.status} />
             <Field label="From warehouse" value={branchName(t.fromBranchId)} />
             <Field label="To warehouse" value={branchName(t.toBranchId)} />
@@ -152,7 +153,7 @@ export function TransferDetailPage() {
                   </td>
                   <td className="p-2">{i.batchNo ?? i.productSerial ?? '—'}</td>
                   <td className="p-2">
-                    {i.expiryDate ? new Date(i.expiryDate).toLocaleDateString() : '—'}
+                    {formatCalendarDate(i.expiryDate)}
                   </td>
                   <td className="p-2 text-right tabular-nums">{Number(i.quantity)}</td>
                   <td className="p-2 text-right tabular-nums">{money(i.rate)}</td>

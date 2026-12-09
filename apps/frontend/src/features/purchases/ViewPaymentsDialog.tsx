@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { formatDateTime } from '@/lib/datetime';
 import {
   usePurchase,
   useDeletePurchasePayment,
@@ -78,7 +79,7 @@ export function ViewPaymentsDialog({
               {payments.map((p) => (
                 <tr key={p.id} className="border-b last:border-0">
                   <td className="py-1.5 pr-2 whitespace-nowrap">
-                    {new Date(p.date).toLocaleString()}
+                    {formatDateTime(p.date)}
                   </td>
                   <td className="px-2">{p.reference ?? '—'}</td>
                   <td className="px-2">{METHOD_LABELS[p.method] ?? p.method}</td>

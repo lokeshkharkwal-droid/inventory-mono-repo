@@ -31,7 +31,10 @@ export class SaleReturnController {
   }
 
   @Get()
-  findAll(@CurrentTenant() tenantId: string, @Query() query: SaleReturnQueryDto) {
+  findAll(
+    @CurrentTenant() tenantId: string,
+    @Query() query: SaleReturnQueryDto,
+  ) {
     return this.service.findAll(tenantId, query);
   }
 

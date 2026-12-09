@@ -14,6 +14,7 @@ import {
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { getApiErrorMessage } from '@/lib/http';
 import { cn } from '@/lib/utils';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteProformas,
   useDeleteProforma,
@@ -113,7 +114,7 @@ export function ProformasPage() {
       key: 'date',
       header: 'Date',
       className: 'whitespace-nowrap',
-      render: (r) => new Date(r.date).toLocaleDateString(),
+      render: (r) => formatDate(r.date),
     },
     { key: 'name', header: 'Name', render: (r) => r.name || '—' },
     { key: 'reference', header: 'Reference', className: 'whitespace-nowrap' },

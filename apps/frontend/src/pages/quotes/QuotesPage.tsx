@@ -9,6 +9,7 @@ import { DataTable, type Column } from '@/components/shared/DataTable';
 import { openPrintDocumentPost } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
 import { cn } from '@/lib/utils';
+import { formatDate } from '@/lib/datetime';
 import {
   useInfiniteQuotes,
   useBulkDeleteQuotes,
@@ -113,7 +114,7 @@ export function QuotesPage({ type }: { type?: 'SALE' | 'PURCHASE' } = {}) {
         />
       ),
     },
-    { key: 'date', header: 'Date', render: (r) => new Date(r.date).toLocaleDateString() },
+    { key: 'date', header: 'Date', render: (r) => formatDate(r.date) },
     { key: 'reference', header: 'Reference' },
     { key: 'party', header: partyHeader, render: (r) => r.partyName ?? '—' },
     { key: 'sourceBranch', header: 'Source Branch', render: (r) => r.sourceBranch ?? '—' },

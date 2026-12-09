@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { InfiniteSelect } from '@/components/shared/InfiniteSelect';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useInfinitePurchaseReturns,
   type PurchaseReturnRow,
@@ -43,7 +44,7 @@ export function PurchaseReturnsPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (r) => new Date(r.date).toLocaleString(),
+      render: (r) => formatDateTime(r.date),
     },
     { key: 'reference', header: 'Reference Number' },
     {

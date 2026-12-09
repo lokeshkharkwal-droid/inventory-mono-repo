@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDateTime } from '@/lib/datetime';
 import {
   useDonations,
   useCrossMatches,
@@ -138,7 +139,7 @@ export function CrossMatchDialog({
                   className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm"
                 >
                   <span className="text-muted-foreground">
-                    {new Date(m.date).toLocaleString()}
+                    {formatDateTime(m.date)}
                     {m.isAutoResult ? ' · auto' : ' · manual'}
                   </span>
                   <span

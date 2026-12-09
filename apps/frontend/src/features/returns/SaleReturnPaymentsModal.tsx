@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useSaleReturnDetail,
   useSaleReturnPayments,
@@ -159,7 +160,7 @@ export function SaleReturnPaymentsModal({
                   className="flex items-center gap-2 border-b border-border/60 px-3 py-1.5 text-sm last:border-0"
                 >
                   <span className="flex-1">
-                    {new Date(p.date).toLocaleDateString()} · {p.method}
+                    {formatDate(p.date)} · {p.method}
                     {p.reference ? (
                       <span className="ml-1 text-muted-foreground">
                         · {p.reference}

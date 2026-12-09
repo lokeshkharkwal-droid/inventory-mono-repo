@@ -489,6 +489,13 @@ export function AppLayout() {
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
+        {/* The header holds the mobile menu (left) + action buttons (right).
+            The "Kalnostics · Inventory" title is NOT inside here — it's the fixed
+            overlay rendered just after this header, centered on the whole
+            viewport (so it reads as centered on the screen, not just within this
+            black bar). It must live outside the header because the header's
+            `backdrop-filter` would otherwise become the containing block for a
+            `fixed` child and trap it inside the bar. */}
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b border-black bg-black px-4 text-white backdrop-blur-xl lg:px-6">
           <div className="flex items-center gap-2">
             <Button
@@ -499,12 +506,6 @@ export function AppLayout() {
             >
               <Menu className="h-5 w-5" />
             </Button>
-            <span className="flex items-center gap-2 text-sm font-medium text-white">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white">
-                <Package className="h-4 w-4" />
-              </span>
-              Kalnostics · Inventory
-            </span>
           </div>
           <div className="flex items-center gap-1">
             <NotificationBell className="text-white hover:bg-white/10 hover:text-white" />
@@ -533,6 +534,21 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
+        {/* App logo + title, pinned to the true horizontal centre of the
+            VIEWPORT (not just the black bar). `fixed inset-x-0` spans the full
+            screen width and `grid place-items-center` drops the group dead-centre
+            both ways — so it lines up with the middle of the whole window
+            regardless of the sidebar width. `pointer-events-none` lets the header
+            controls beneath it stay clickable. Lives outside the header so the
+            header's `backdrop-filter` can't trap the fixed positioning. */}
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-20 grid h-16 place-items-center">
+          <span className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-white">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white">
+              <Package className="h-4 w-4" />
+            </span>
+            Kalnostics · Inventory
+          </span>
+        </div>
         <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>

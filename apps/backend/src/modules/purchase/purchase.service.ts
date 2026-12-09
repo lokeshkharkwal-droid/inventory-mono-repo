@@ -554,7 +554,9 @@ export class PurchaseService {
       categoryId,
       manufacturerId,
       type: 'standard',
-      packSize: row.packSize || undefined,
+      // Pack size is required on products; default to a pack of one when the import
+      // row omits it.
+      packSize: row.packSize || '1',
       packCost: row.packCost ? Number(row.packCost) : undefined,
       packMrp: row.packMrp ? Number(row.packMrp) : undefined,
       cost:

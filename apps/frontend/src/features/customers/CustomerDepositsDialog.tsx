@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/http';
+import { formatDate } from '@/lib/datetime';
 import {
   useCustomerDeposits,
   useAddCustomerDeposit,
@@ -138,7 +139,7 @@ export function CustomerDepositsDialog({ customer, onOpenChange }: Props) {
                 {(data?.deposits ?? []).map((d) => (
                   <tr key={d.id} className="border-b border-border/60 last:border-0">
                     <td className="px-3 py-2">
-                      {new Date(d.date).toLocaleDateString()}
+                      {formatDate(d.date)}
                     </td>
                     <td className="px-3 py-2">{d.type}</td>
                     <td className="px-3 py-2">{d.note ?? '—'}</td>

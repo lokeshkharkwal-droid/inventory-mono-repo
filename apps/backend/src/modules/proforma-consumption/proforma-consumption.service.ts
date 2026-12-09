@@ -100,17 +100,30 @@ export class ProformaConsumptionService {
    * to the proforma — kalnostics sends a deduped list, so a test ordered twice is
    * one mapped test.
    */
-  private async resolveMatchedProformas(
+  private resolveMatchedProformas(
     tenantId: string,
     branchId: string,
     labTestSourceIds: string[],
   ): Promise<MatchedProforma[]> {
-    if (labTestSourceIds.length === 0) return [];
+    if (labTestSourceIds.length === 0) return Promise.resolve([]);
+    // FORCE RLS tables: run the reads with the tenant GUC set explicitly so this
+    // works whether or not the RLS_ENABLED Prisma extension is installed.
+    return this.prisma.withTenant(tenantId, (tx) =>
+      this.resolveMatchedProformasTx(tx, tenantId, branchId, labTestSourceIds),
+    );
+  }
+
+  private async resolveMatchedProformasTx(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    branchId: string,
+    labTestSourceIds: string[],
+  ): Promise<MatchedProforma[]> {
 
     // 1. Proformas mapped to any of these master lab tests. Keep `entityId` so we
     //    can count, per proforma, how many of the order's tests map to it (the
     //    SINGLE multiplier).
-    const labRelations = await this.prisma.inventoryProformaRelation.findMany({
+    const labRelations = await tx.inventoryProformaRelation.findMany({
       where: {
         tenantId,
         deletedAt: null,
@@ -132,7 +145,7 @@ export class ProformaConsumptionService {
 
     // 2. Of those, keep only the ones also enabled for the active branch.
     const branchRelations =
-      await this.prisma.inventoryProformaRelation.findMany({
+      await tx.inventoryProformaRelation.findMany({
         where: {
           tenantId,
           deletedAt: null,
@@ -146,7 +159,7 @@ export class ProformaConsumptionService {
     if (matchedIds.length === 0) return [];
 
     // 3. Load the matched proformas + their product lines.
-    const proformas = await this.prisma.inventoryProforma.findMany({
+    const proformas = await tx.inventoryProforma.findMany({
       where: { id: { in: matchedIds }, tenantId, deletedAt: null },
       include: { items: true },
     });
@@ -278,15 +291,17 @@ export class ProformaConsumptionService {
     productIds: string[],
   ): Promise<Map<string, Prisma.Decimal>> {
     if (productIds.length === 0) return new Map();
-    const rows = await this.prisma.inventoryWarehouseProduct.findMany({
-      where: {
-        tenantId,
-        branchId,
-        productId: { in: productIds },
-        deletedAt: null,
-      },
-      select: { productId: true, quantity: true },
-    });
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryWarehouseProduct.findMany({
+        where: {
+          tenantId,
+          branchId,
+          productId: { in: productIds },
+          deletedAt: null,
+        },
+        select: { productId: true, quantity: true },
+      }),
+    );
     return new Map(rows.map((r) => [r.productId, D(r.quantity)]));
   }
 
@@ -296,10 +311,12 @@ export class ProformaConsumptionService {
     productIds: string[],
   ): Promise<Map<string, Prisma.Decimal>> {
     if (productIds.length === 0) return new Map();
-    const rows = await this.prisma.inventoryProduct.findMany({
-      where: { tenantId, id: { in: productIds } },
-      select: { id: true, alertQuantity: true },
-    });
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryProduct.findMany({
+        where: { tenantId, id: { in: productIds } },
+        select: { id: true, alertQuantity: true },
+      }),
+    );
     return new Map(rows.map((r) => [r.id, D(r.alertQuantity)]));
   }
 
@@ -406,9 +423,11 @@ export class ProformaConsumptionService {
     actorId?: string,
   ) {
     // Fast idempotency check (also enforced by the unique constraint below).
-    const prior = await this.prisma.inventoryOrderConsumption.findUnique({
-      where: { kalnosticsOrderId: dto.kalnosticsOrderId },
-    });
+    const prior = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryOrderConsumption.findUnique({
+        where: { kalnosticsOrderId: dto.kalnosticsOrderId },
+      }),
+    );
     if (prior) {
       return {
         consumed: true,
@@ -640,25 +659,29 @@ export class ProformaConsumptionService {
    *   different granularity than requested.
    */
   async loadAdjustment(tenantId: string, dto: LoadAdjustmentDto) {
-    const consumption = await this.prisma.inventoryOrderConsumption.findUnique({
-      where: { kalnosticsOrderId: dto.kalnosticsOrderId },
-      select: { scope: true, isAutoDeducted: true, status: true },
-    });
+    const consumption = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryOrderConsumption.findUnique({
+        where: { kalnosticsOrderId: dto.kalnosticsOrderId },
+        select: { scope: true, isAutoDeducted: true, status: true },
+      }),
+    );
     const scope = this.effectiveScope(consumption?.scope, dto.scope);
     const labTestKey = scope === 'TEST' ? (dto.labTestSourceId ?? '') : '';
 
     const planned = await this.plannedLinesFor(tenantId, dto, scope);
     const plannedByProduct = new Map(planned.map((l) => [l.productId, l]));
 
-    const existing = await this.prisma.inventoryConsumptionLine.findMany({
-      where: {
-        tenantId,
-        kalnosticsOrderId: dto.kalnosticsOrderId,
-        scope,
-        labTestSourceId: labTestKey,
-        deletedAt: null,
-      },
-    });
+    const existing = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.inventoryConsumptionLine.findMany({
+        where: {
+          tenantId,
+          kalnosticsOrderId: dto.kalnosticsOrderId,
+          scope,
+          labTestSourceId: labTestKey,
+          deletedAt: null,
+        },
+      }),
+    );
     const existingByProduct = new Map(existing.map((l) => [l.productId, l]));
 
     const productIds = [
