@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { Users, Wallet } from 'lucide-react';
 import {
   PeopleListPage,
-  RowIconButton,
   type PeopleColumn,
 } from '@/components/shared/PeopleListPage';
 import { orDash, statusColumn } from '@/features/_shared/people-columns';
@@ -63,7 +61,6 @@ export function CustomersPage() {
       <PeopleListPage<Customer>
         title="Customers"
         entity="Customer"
-        icon={Users}
         basePath="/customers"
         resource="/customers"
         queryKey="customers"
@@ -71,15 +68,9 @@ export function CustomersPage() {
         columns={columns}
         listExtra={CUSTOMERS_ONLY}
         rowLabel={(r) => r.name}
-        rowActions={(r) => (
-          <RowIconButton
-            title="Deposits / advances"
-            label={`Deposits for ${r.name}`}
-            onClick={() => setDepositsFor(r)}
-          >
-            <Wallet className="h-3.5 w-3.5" />
-          </RowIconButton>
-        )}
+        rowActions={(r) => [
+          { label: 'Deposits / advances', onSelect: () => setDepositsFor(r) },
+        ]}
         importConfig={{
           label: 'Import Customers by CSV',
           endpoint: '/customers/import',

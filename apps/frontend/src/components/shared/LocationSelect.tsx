@@ -1,11 +1,9 @@
 import { InfiniteSelect } from '@/components/shared/InfiniteSelect';
 import {
-  FORM_PICKER,
   FORM_PICKER_ERROR,
   PartyField,
 } from '@/components/shared/PartyFormCard';
 import type { LocationLevel } from '@/features/_shared/party-form';
-import { cn } from '@/lib/utils';
 
 /** The location selection — canonical SiteAdmin ids plus display names. */
 export interface LocationValue {
@@ -63,7 +61,7 @@ export function LocationSelect({
   const level = (lvl: LocationLevel) => ({
     required: required.includes(lvl),
     error: errors.includes(lvl) ? REQUIRED_MSG : undefined,
-    picker: cn(FORM_PICKER, errors.includes(lvl) && FORM_PICKER_ERROR),
+    picker: errors.includes(lvl) ? FORM_PICKER_ERROR : undefined,
   });
   const country = level('country');
   const state = level('state');

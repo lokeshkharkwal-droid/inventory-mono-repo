@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { HeartPulse, Wallet } from 'lucide-react';
 import {
   PeopleListPage,
-  RowIconButton,
   type PeopleColumn,
 } from '@/components/shared/PeopleListPage';
 import {
@@ -69,7 +67,6 @@ export function PatientsPage() {
       <PeopleListPage<Customer>
         title="Patients"
         entity="Patient"
-        icon={HeartPulse}
         basePath="/patients"
         resource="/customers"
         queryKey="customers"
@@ -77,15 +74,9 @@ export function PatientsPage() {
         columns={columns}
         listExtra={PATIENTS_ONLY}
         rowLabel={(r) => r.name}
-        rowActions={(r) => (
-          <RowIconButton
-            title="Deposits / advances"
-            label={`Deposits for ${r.name}`}
-            onClick={() => setDepositsFor(r)}
-          >
-            <Wallet className="h-3.5 w-3.5" />
-          </RowIconButton>
-        )}
+        rowActions={(r) => [
+          { label: 'Deposits / advances', onSelect: () => setDepositsFor(r) },
+        ]}
         importConfig={{
           label: 'Import Patients by CSV',
           endpoint: '/customers/import',

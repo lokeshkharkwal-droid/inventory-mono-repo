@@ -96,7 +96,7 @@ interface DataTableProps<T> {
  * A sentinel row observed via IntersectionObserver; when it scrolls into view
  * (and more records exist and none are in flight) it triggers the next batch.
  */
-function InfiniteSentinel({
+export function InfiniteSentinel({
   colSpan,
   infinite,
 }: {

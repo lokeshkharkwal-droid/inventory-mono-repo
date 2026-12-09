@@ -10,9 +10,7 @@ import {
   type LocationValue,
 } from '@/components/shared/LocationSelect';
 import {
-  FORM_FIELD,
   FORM_FIELD_ERROR,
-  FORM_SELECT,
   PartyField,
   PartyFormCard,
 } from '@/components/shared/PartyFormCard';
@@ -28,7 +26,6 @@ import {
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
 import { applyApiFieldErrors } from '@/lib/form-errors';
-import { cn } from '@/lib/utils';
 
 interface FormShape {
   firstName: string;
@@ -231,7 +228,7 @@ export function PatientFormPage() {
         id={name}
         type={opts.type ?? 'text'}
         maxLength={opts.maxLength}
-        className={cn(FORM_FIELD, errors[name] && FORM_FIELD_ERROR)}
+        className={errors[name] ? FORM_FIELD_ERROR : undefined}
         aria-invalid={errors[name] ? true : undefined}
         {...register(name, {
           required: opts.required ? REQUIRED_MSG : false,
@@ -258,7 +255,7 @@ export function PatientFormPage() {
     >
       <Select
         id={name}
-        className={cn(FORM_SELECT, errors[name] && FORM_FIELD_ERROR)}
+        className={errors[name] ? FORM_FIELD_ERROR : undefined}
         aria-invalid={errors[name] ? true : undefined}
         {...register(name, { required: required ? REQUIRED_MSG : false })}
       >
@@ -272,7 +269,7 @@ export function PatientFormPage() {
   );
 
   const dob = register('dob');
-  const grid3 = 'grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3';
+  const grid3 = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
     <PartyFormCard
@@ -307,7 +304,6 @@ export function PatientFormPage() {
               id="dob"
               type="date"
               max={today()}
-              className={FORM_FIELD}
               {...dob}
               onChange={(e) => {
                 void dob.onChange(e);
@@ -344,7 +340,7 @@ export function PatientFormPage() {
           {text('address2', 'Address 2')}
         </div>
 
-        <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <LocationSelect
             value={location}
             onChange={setLocation}
@@ -365,7 +361,7 @@ export function PatientFormPage() {
           {text('gstNo', 'GST No.')}
           {text('panNo', 'PAN No.')}
           <PartyField label="GST State" htmlFor="gstState">
-            <Select id="gstState" className={FORM_SELECT} {...register('gstState')}>
+            <Select id="gstState" {...register('gstState')}>
               <option value="">Select</option>
               {legacyGstState && (
                 <option value={legacyGstState}>{legacyGstState}</option>

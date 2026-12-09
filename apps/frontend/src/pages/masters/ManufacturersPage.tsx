@@ -1,4 +1,3 @@
-import { Factory } from 'lucide-react';
 import {
   PeopleListPage,
   type PeopleColumn,
@@ -62,8 +61,8 @@ const columns: PeopleColumn<Manufacturer>[] = [
 
 /**
  * List Manufacturers — EZ Health Track `manufacturers` parity: Company, Name,
- * VAT Number, Phone, Email Address, City, Country, Status + Edit / Delete, the
- * Actions menu (Add Manufacturer, CSV import, Export to Excel / PDF), search,
+ * VAT Number, Phone, Email Address, City, Country, Status + a row Actions menu
+ * (Edit / Delete), header Export (Excel / PDF), Import (CSV) and Add, search,
  * column filters and sorting. Add / Edit open `/manufacturers/add|edit/:id`.
  */
 export function ManufacturersPage() {
@@ -71,7 +70,6 @@ export function ManufacturersPage() {
     <PeopleListPage<Manufacturer>
       title="Manufacturers"
       entity="Manufacturer"
-      icon={Factory}
       basePath="/manufacturers"
       resource="/manufacturers"
       queryKey="manufacturers"
