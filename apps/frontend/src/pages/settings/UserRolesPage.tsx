@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Users, Trash2, ShieldCheck } from 'lucide-react';
+import { Users, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import {
   useRoles,
@@ -62,24 +63,28 @@ export function UserRolesPage() {
     { key: 'roleLabel', header: 'Assigned role' },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right w-px',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Remove assignment"
-          onClick={async () => {
-            try {
-              await unassign.mutateAsync(r.personId);
-              toast.success('Assignment removed.');
-            } catch (err) {
-              toast.error(getApiErrorMessage(err, 'Could not remove'));
-            }
-          }}
-        >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${userName(r.personId)}`}
+            items={[
+              {
+                label: 'Remove assignment',
+                destructive: true,
+                onSelect: async () => {
+                  try {
+                    await unassign.mutateAsync(r.personId);
+                    toast.success('Assignment removed.');
+                  } catch (err) {
+                    toast.error(getApiErrorMessage(err, 'Could not remove'));
+                  }
+                },
+              },
+            ]}
+          />
+        </div>
       ),
     },
   ];

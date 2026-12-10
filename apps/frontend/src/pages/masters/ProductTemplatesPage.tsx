@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { PackagePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { MasterCrudPage } from '@/components/shared/MasterCrudPage';
 import type { Column } from '@/components/shared/DataTable';
@@ -125,16 +124,12 @@ export function ProductTemplatesPage() {
         hooks={productTemplateHooks}
         columns={columns}
         fields={fields}
-        rowActions={(r) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Create product from template"
-            onClick={() => setCreateFrom(r)}
-          >
-            <PackagePlus className="h-4 w-4" />
-          </Button>
-        )}
+        rowActions={(r) => [
+          {
+            label: 'Create product from template',
+            onSelect: () => setCreateFrom(r),
+          },
+        ]}
         emptyValues={{
           name: '',
           code: '',

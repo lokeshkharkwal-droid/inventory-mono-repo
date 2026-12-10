@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import {
   useInfiniteCategories,
@@ -44,24 +45,26 @@ export function CategoriesPage() {
   const columns: Column<Category>[] = [
     { key: 'name', header: 'Name' },
     { key: 'code', header: 'Code', render: (r) => r.code ?? '—' },
+    { key: 'sortOrder', header: 'Order' },
     {
       key: 'isActive',
       header: 'Status',
       render: (r) => (r.isActive ? 'Active' : 'Inactive'),
     },
-    { key: 'sortOrder', header: 'Order' },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => onDelete(r)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.name}`}
+            items={[
+              { label: 'Edit', onSelect: () => openEdit(r) },
+              'divider',
+              { label: 'Delete', destructive: true, onSelect: () => onDelete(r) },
+            ]}
+          />
         </div>
       ),
     },

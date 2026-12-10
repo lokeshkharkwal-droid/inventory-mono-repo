@@ -155,7 +155,7 @@ export function SupplierPaymentsPage() {
     { key: 'paymentStatus', header: 'Payment Status' },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
         <div className="flex justify-end">

@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Plus, Send, Download, Upload, FileDown, Pencil, FileText } from 'lucide-react';
+import { Plus, Upload, FileDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { ImportDialog } from '@/components/shared/ImportDialog';
-import { PrintButton } from '@/components/shared/PrintButton';
-import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
+import { EmailDocumentDialog } from '@/components/shared/EmailDocumentButton';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { useRowSelection, BulkPdfBar } from '@/components/shared/bulk-pdf';
 import { getApiErrorMessage } from '@/lib/http';
 import { exportCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/datetime';
-import { openCombinedPdf, printRowsAsPdf } from '@/lib/print';
+import { openCombinedPdf, printRowsAsPdf, printWithFeedback } from '@/lib/print';
 import { useBranchOptions } from '@/features/_shared/branches';
 import {
   useInfiniteTransfers,
@@ -53,6 +53,8 @@ export function TransfersPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [importOpen, setImportOpen] = useState(false);
+  /** Transfer whose Email dialog is open (row Actions → Email transfer). */
+  const [emailFor, setEmailFor] = useState<string | null>(null);
   const sel = useRowSelection();
   const { rows, isLoading, hasMore, isFetchingMore, fetchMore } =
     useInfiniteTransfers({ search });
@@ -92,53 +94,46 @@ export function TransfersPage() {
     { key: 'status', header: 'Status' },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Transfer details"
-            onClick={() => navigate(`/transfers/view/${r.id}`)}
-          >
-            <FileText className="h-4 w-4" /> Details
-          </Button>
-          {r.status === 'PENDING' && (
-            <>
-              <Button variant="ghost" size="sm" onClick={() => run(r.id, 'send')}>
-                <Send className="h-4 w-4" /> Send
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate(`/transfers/edit/${r.id}`)}
-              >
-                <Pencil className="h-4 w-4" /> Edit
-              </Button>
-            </>
-          )}
-          {r.status === 'IN_TRANSIT' && (
-            <Button variant="ghost" size="sm" onClick={() => run(r.id, 'receive')}>
-              <Download className="h-4 w-4" /> Receive
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Download PDF"
-            onClick={() =>
-              void openTransferPdf(r.id).catch((e) =>
-                toast.error(
-                  e instanceof Error ? e.message : 'Could not generate PDF',
-                ),
-              )
-            }
-          >
-            <FileText className="h-4 w-4" />
-          </Button>
-          <EmailDocumentButton type="transfer" id={r.id} title="Email transfer" />
-          <PrintButton path={`/print/transfer/${r.id}`} title="Print transfer" />
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.reference}`}
+            items={[
+              {
+                label: 'Transfer details',
+                onSelect: () => navigate(`/transfers/view/${r.id}`),
+              },
+              ...(r.status === 'PENDING'
+                ? [
+                    { label: 'Send', onSelect: () => run(r.id, 'send') },
+                    {
+                      label: 'Edit',
+                      onSelect: () => navigate(`/transfers/edit/${r.id}`),
+                    },
+                  ]
+                : []),
+              ...(r.status === 'IN_TRANSIT'
+                ? [{ label: 'Receive', onSelect: () => run(r.id, 'receive') }]
+                : []),
+              'divider',
+              {
+                label: 'Download PDF',
+                onSelect: () =>
+                  void openTransferPdf(r.id).catch((e) =>
+                    toast.error(
+                      e instanceof Error ? e.message : 'Could not generate PDF',
+                    ),
+                  ),
+              },
+              { label: 'Email transfer', onSelect: () => setEmailFor(r.id) },
+              {
+                label: 'Print transfer',
+                onSelect: () => void printWithFeedback(`/print/transfer/${r.id}`),
+              },
+            ]}
+          />
         </div>
       ),
     },
@@ -226,6 +221,13 @@ export function TransfersPage() {
         emptyMessage="No transfers yet."
         selection={sel.selection}
         infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
+      />
+
+      <EmailDocumentDialog
+        type="transfer"
+        id={emailFor ?? ''}
+        open={emailFor !== null}
+        onOpenChange={(o) => !o && setEmailFor(null)}
       />
 
       <ImportDialog

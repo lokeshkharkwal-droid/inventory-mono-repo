@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Plus, Download, Trash2, FileText } from 'lucide-react';
+import { Plus, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
-import { PrintButton } from '@/components/shared/PrintButton';
-import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
+import { EmailDocumentDialog } from '@/components/shared/EmailDocumentButton';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { useRowSelection, BulkPdfBar } from '@/components/shared/bulk-pdf';
 import { exportCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/datetime';
-import { openCombinedPdf, printRowsAsPdf } from '@/lib/print';
+import { openCombinedPdf, printRowsAsPdf, printWithFeedback } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
 import { useBranchOptions } from '@/features/_shared/branches';
 import {
@@ -28,6 +28,8 @@ export function RequisitionsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  /** Requisition whose Email dialog is open (row Actions → Email requisition). */
+  const [emailFor, setEmailFor] = useState<string | null>(null);
   const sel = useRowSelection();
   const { data: branches } = useBranchOptions();
   const del = useDeleteRequisition();
@@ -88,60 +90,53 @@ export function RequisitionsPage() {
     { key: 'status', header: 'Status' },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Requisition details"
-            onClick={() => navigate(`/requisitions/view/${r.id}`)}
-          >
-            <FileText className="h-4 w-4" /> Details
-          </Button>
-          {r.status === 'PENDING' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/requisitions/edit/${r.id}`)}
-            >
-              Edit
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Download PDF"
-            onClick={() =>
-              void openRequisitionPdf(r.id).catch((e) =>
-                toast.error(
-                  e instanceof Error ? e.message : 'Could not generate PDF',
-                ),
-              )
-            }
-          >
-            <FileText className="h-4 w-4" />
-          </Button>
-          <EmailDocumentButton
-            type="requisition"
-            id={r.id}
-            title="Email requisition"
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.reference}`}
+            items={[
+              {
+                label: 'Requisition details',
+                onSelect: () => navigate(`/requisitions/view/${r.id}`),
+              },
+              ...(r.status === 'PENDING'
+                ? [
+                    {
+                      label: 'Edit',
+                      onSelect: () => navigate(`/requisitions/edit/${r.id}`),
+                    },
+                  ]
+                : []),
+              'divider',
+              {
+                label: 'Download PDF',
+                onSelect: () =>
+                  void openRequisitionPdf(r.id).catch((e) =>
+                    toast.error(
+                      e instanceof Error ? e.message : 'Could not generate PDF',
+                    ),
+                  ),
+              },
+              { label: 'Email requisition', onSelect: () => setEmailFor(r.id) },
+              {
+                label: 'Print requisition',
+                onSelect: () =>
+                  void printWithFeedback(`/print/requisition/${r.id}`),
+              },
+              ...(r.status === 'PENDING' || r.status === 'REJECTED'
+                ? [
+                    'divider' as const,
+                    {
+                      label: 'Delete',
+                      destructive: true,
+                      onSelect: () => remove(r.id),
+                    },
+                  ]
+                : []),
+            ]}
           />
-          <PrintButton
-            path={`/print/requisition/${r.id}`}
-            title="Print requisition"
-          />
-          {(r.status === 'PENDING' || r.status === 'REJECTED') && (
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Delete"
-              onClick={() => remove(r.id)}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          )}
         </div>
       ),
     },
@@ -240,6 +235,13 @@ export function RequisitionsPage() {
         emptyMessage="No requisitions yet."
         selection={sel.selection}
         infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
+      />
+
+      <EmailDocumentDialog
+        type="requisition"
+        id={emailFor ?? ''}
+        open={emailFor !== null}
+        onOpenChange={(o) => !o && setEmailFor(null)}
       />
     </div>
   );

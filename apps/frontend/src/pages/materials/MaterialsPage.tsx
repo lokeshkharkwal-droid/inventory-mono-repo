@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Wrench, Upload, Download } from 'lucide-react';
+import { Plus, Upload, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
 import { ImportDialog } from '@/components/shared/ImportDialog';
-import { PrintButton } from '@/components/shared/PrintButton';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
+import { printWithFeedback } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
 import { exportCsv } from '@/lib/csv';
 import {
@@ -46,29 +47,23 @@ export function MaterialsPage() {
     { key: 'isActive', header: 'Status', render: (r) => (r.isActive ? 'Active' : 'Inactive') },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <PrintButton
-            path={`/print/material/${r.id}`}
-            title="Print material"
-            size="icon"
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.name}`}
+            items={[
+              {
+                label: 'Print material',
+                onSelect: () => void printWithFeedback(`/print/material/${r.id}`),
+              },
+              { label: 'Damage / Repair', onSelect: () => setActionsRow(r) },
+              { label: 'Edit', onSelect: () => navigate(`/materials/edit/${r.id}`) },
+              'divider',
+              { label: 'Delete', destructive: true, onSelect: () => onDelete(r) },
+            ]}
           />
-          <Button variant="ghost" size="icon" title="Damage / Repair" onClick={() => setActionsRow(r)}>
-            <Wrench className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit"
-            onClick={() => navigate(`/materials/edit/${r.id}`)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" title="Delete" onClick={() => onDelete(r)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
         </div>
       ),
     },

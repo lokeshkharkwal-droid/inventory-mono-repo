@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Download, Check, X, ArrowLeftRight, FileText } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
-import { PrintButton } from '@/components/shared/PrintButton';
-import { EmailDocumentButton } from '@/components/shared/EmailDocumentButton';
+import { EmailDocumentDialog } from '@/components/shared/EmailDocumentButton';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { useRowSelection, BulkPdfBar } from '@/components/shared/bulk-pdf';
 import { exportCsv } from '@/lib/csv';
 import { formatDateTime } from '@/lib/datetime';
-import { openCombinedPdf, printRowsAsPdf } from '@/lib/print';
+import { openCombinedPdf, printRowsAsPdf, printWithFeedback } from '@/lib/print';
 import { getApiErrorMessage } from '@/lib/http';
 import { useBranchOptions } from '@/features/_shared/branches';
 import {
@@ -29,6 +29,8 @@ export function ReceivedRequisitionsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  /** Requisition whose Email dialog is open (row Actions → Email requisition). */
+  const [emailFor, setEmailFor] = useState<string | null>(null);
   const { data: branches } = useBranchOptions();
   const convert = useConvertRequisitionToTransfer();
 
@@ -105,68 +107,56 @@ export function ReceivedRequisitionsPage() {
     { key: 'status', header: 'Status' },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Requisition details"
-            onClick={() => navigate(`/requisitions/view/${r.id}`)}
-          >
-            <FileText className="h-4 w-4" /> Details
-          </Button>
-          {r.status === 'PENDING' && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDialog({ requisition: r, action: 'approve' })}
-              >
-                <Check className="h-4 w-4" /> Approve
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDialog({ requisition: r, action: 'reject' })}
-              >
-                <X className="h-4 w-4 text-destructive" /> Reject
-              </Button>
-            </>
-          )}
-          {r.status === 'APPROVED' && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={convert.isPending}
-              onClick={() => createTransfer(r)}
-            >
-              <ArrowLeftRight className="h-4 w-4" /> Create transfer
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Download PDF"
-            onClick={() =>
-              void openRequisitionPdf(r.id).catch((e) =>
-                toast.error(
-                  e instanceof Error ? e.message : 'Could not generate PDF',
-                ),
-              )
-            }
-          >
-            <FileText className="h-4 w-4" />
-          </Button>
-          <EmailDocumentButton
-            type="requisition"
-            id={r.id}
-            title="Email requisition"
-          />
-          <PrintButton
-            path={`/print/requisition/${r.id}`}
-            title="Print requisition"
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.reference}`}
+            items={[
+              {
+                label: 'Requisition details',
+                onSelect: () => navigate(`/requisitions/view/${r.id}`),
+              },
+              ...(r.status === 'PENDING'
+                ? [
+                    {
+                      label: 'Approve',
+                      onSelect: () => setDialog({ requisition: r, action: 'approve' }),
+                    },
+                    {
+                      label: 'Reject',
+                      destructive: true,
+                      onSelect: () => setDialog({ requisition: r, action: 'reject' }),
+                    },
+                  ]
+                : []),
+              ...(r.status === 'APPROVED'
+                ? [
+                    {
+                      label: 'Create transfer',
+                      disabled: convert.isPending,
+                      onSelect: () => createTransfer(r),
+                    },
+                  ]
+                : []),
+              'divider',
+              {
+                label: 'Download PDF',
+                onSelect: () =>
+                  void openRequisitionPdf(r.id).catch((e) =>
+                    toast.error(
+                      e instanceof Error ? e.message : 'Could not generate PDF',
+                    ),
+                  ),
+              },
+              { label: 'Email requisition', onSelect: () => setEmailFor(r.id) },
+              {
+                label: 'Print requisition',
+                onSelect: () =>
+                  void printWithFeedback(`/print/requisition/${r.id}`),
+              },
+            ]}
           />
         </div>
       ),
@@ -261,6 +251,13 @@ export function ReceivedRequisitionsPage() {
         emptyMessage="No received requisitions."
         selection={sel.selection}
         infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
+      />
+
+      <EmailDocumentDialog
+        type="requisition"
+        id={emailFor ?? ''}
+        open={emailFor !== null}
+        onOpenChange={(o) => !o && setEmailFor(null)}
       />
 
       <ApprovalDialog
