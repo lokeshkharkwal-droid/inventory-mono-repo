@@ -1,31 +1,10 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronDown,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Pencil,
-  Plus,
-  PlusCircle,
-  Search,
-  Trash2,
-  Upload,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Upload, X } from 'lucide-react';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -33,12 +12,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { LottieLoader } from '@/components/LottieLoader';
+import { InfiniteSentinel } from '@/components/shared/DataTable';
+import { ExportMenu } from '@/components/shared/ExportMenu';
 import { ImportDialog } from '@/components/shared/ImportDialog';
-import { BRAND_BTN } from '@/components/shared/PartyFormCard';
-import type {
-  InfiniteListParams,
-  InfiniteListResult,
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
+import {
+  INFINITE_PAGE_SIZE,
+  type InfiniteListParams,
+  type InfiniteListResult,
 } from '@/features/_shared/useInfiniteList';
 import { exportReportCsv, printReport } from '@/features/reports/print-report';
 import { getApiErrorMessage, requestPaged } from '@/lib/http';
@@ -48,6 +38,18 @@ import { cn } from '@/lib/utils';
 const FILTER_DEBOUNCE_MS = 300;
 /** Backend page-size cap — exports page through the full filtered set. */
 const EXPORT_PAGE_SIZE = 100;
+
+/** Same select styling as the Sales list toolbar ("Show N entries"). */
+const selectCls =
+  'flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm';
+
+/**
+ * Compact Input-style control for the column-filter row. Cells use `px-3`
+ * (Sales tables use `px-4`) so the widest lists — e.g. Manufacturers' eight
+ * filterable columns — still fit at 1280px without hiding the Actions column.
+ */
+const FILTER_CONTROL =
+  'h-8 w-full min-w-[64px] rounded-md border border-input bg-background px-2 text-xs font-normal normal-case tracking-normal text-foreground shadow-xs transition-colors placeholder:text-muted-foreground hover:border-muted-foreground/40 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35';
 
 /** One column of a People list (drives the cell, sort, filter and exports). */
 export interface PeopleColumn<T> {
@@ -75,6 +77,12 @@ export interface PeopleImportConfig {
   buildRows: (records: Record<string, string>[]) => unknown[];
 }
 
+/** An extra row action (e.g. Payments) shown in the row's Actions menu. */
+export interface PeopleRowAction {
+  label: string;
+  onSelect: () => void;
+}
+
 /** The subset of `makeCrudHooks` the list consumes. */
 interface ListHooks<T> {
   useInfiniteList: (p?: InfiniteListParams) => InfiniteListResult<T>;
@@ -86,7 +94,6 @@ interface Props<T extends { id: string }> {
   title: string;
   /** Singular entity, e.g. "Supplier". */
   entity: string;
-  icon: LucideIcon;
   /** Route base for Add / Edit, e.g. `/suppliers`. */
   basePath: string;
   /** API list path, e.g. `/suppliers` (used by the full-set export). */
@@ -99,8 +106,8 @@ interface Props<T extends { id: string }> {
   listExtra?: Record<string, string>;
   /** Human label for the delete confirmation. */
   rowLabel: (row: T) => string;
-  /** Extra per-row actions rendered before Edit / Delete. */
-  rowActions?: (row: T) => ReactNode;
+  /** Extra per-row actions, listed in the row's Actions menu before Edit / Delete. */
+  rowActions?: (row: T) => PeopleRowAction[];
   /** Override the row Edit route (defaults to `${basePath}/edit/:id`). */
   editPath?: (row: T) => string;
   importConfig?: PeopleImportConfig;
@@ -120,16 +127,16 @@ function useDebounced<T>(value: T, ms: number): T {
 
 /**
  * People list screen (Manufacturers, Suppliers, Patients, Customers) — EZ Health
- * Track DataTables parity in the kaltros design language of the Proformas list:
- * an Actions menu (Add, CSV import, Export to Excel / PDF), a global search,
- * per-column filters and sortable headers (all server-side), infinite scroll
- * with a "Showing X of Y" footer, and Edit / Delete row actions with a styled
- * delete confirmation. Exports page through the whole filtered set.
+ * Track DataTables parity, laid out like the Sales list: header with Export ▾
+ * (Excel / PDF), Import (CSV) and Add buttons; a toolbar with the global search
+ * and "Show N entries"; the shared table styling with sortable headers and a
+ * per-column filter row (all server-side) and infinite scroll; a row Actions
+ * menu (extra actions, Edit, Delete with a styled confirmation); and a
+ * "Showing X of Y" line. Exports page through the whole filtered set.
  */
 export function PeopleListPage<T extends { id: string }>({
   title,
   entity,
-  icon: Icon,
   basePath,
   resource,
   queryKey,
@@ -148,6 +155,7 @@ export function PeopleListPage<T extends { id: string }>({
   const [toDelete, setToDelete] = useState<T | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null);
+  const [pageSize, setPageSize] = useState(INFINITE_PAGE_SIZE);
 
   const debouncedSearch = useDebounced(search.trim(), FILTER_DEBOUNCE_MS);
   const debouncedFilters = useDebounced(filters, FILTER_DEBOUNCE_MS);
@@ -165,7 +173,7 @@ export function PeopleListPage<T extends { id: string }>({
   }, [listExtra, debouncedFilters, sort]);
 
   const { rows, total, isLoading, isError, hasMore, isFetchingMore, fetchMore } =
-    hooks.useInfiniteList({ search: debouncedSearch, extra });
+    hooks.useInfiniteList({ search: debouncedSearch, extra, limit: pageSize });
   const remove = hooks.useRemove();
 
   const filtered = Boolean(
@@ -256,248 +264,222 @@ export function PeopleListPage<T extends { id: string }>({
 
   const colCount = columns.length + 1;
   const hasFilterRow = columns.some((c) => c.filterKey);
+  const plural = title.toLowerCase();
 
   return (
     <div className="space-y-4">
-      {/* ── Header ── */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm sm:px-5">
-        <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"
-          aria-hidden="true"
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-base font-semibold text-gray-800">{title}</h1>
-          <p className="text-xs text-gray-500">
-            Use the table below to navigate or filter the results. You can
-            download the table as Excel and PDF.
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">{title}</h1>
+          <p className="text-sm text-muted-foreground">
+            Search, filter or sort the table, and export it to Excel or PDF.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <ActionsMenu
-            items={[
-              {
-                label: `Add ${entity}`,
-                icon: PlusCircle,
-                onSelect: () => navigate(`${basePath}/add`),
-              },
-              ...(importConfig
-                ? [
-                    {
-                      label: importConfig.label,
-                      icon: Upload,
-                      onSelect: () => setImportOpen(true),
-                    },
-                  ]
-                : []),
-              {
-                label: 'Export to Excel file',
-                icon: FileSpreadsheet,
-                onSelect: () => void runExport('excel'),
-                disabled: exporting !== null,
-              },
-              {
-                label: 'Export to PDF file',
-                icon: FileText,
-                onSelect: () => void runExport('pdf'),
-                disabled: exporting !== null,
-              },
-            ]}
+        <div className="flex flex-wrap gap-2">
+          <ExportMenu
+            onExcel={() => void runExport('excel')}
+            onPdf={() => void runExport('pdf')}
             busy={exporting !== null}
           />
-          <Button
-            size="sm"
-            className={BRAND_BTN}
-            onClick={() => navigate(`${basePath}/add`)}
-          >
+          {importConfig && (
+            <Button
+              variant="outline"
+              title={importConfig.label}
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload className="h-4 w-4" /> Import
+            </Button>
+          )}
+          <Button onClick={() => navigate(`${basePath}/add`)}>
             <Plus className="h-4 w-4" /> Add {entity}
           </Button>
         </div>
       </div>
 
-      {/* ── Search ── */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5">
-        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/30 lg:max-w-sm">
-          <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <input
-            className="min-w-0 flex-1 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
-            placeholder={`Search ${title.toLowerCase()}…`}
-            aria-label={`Search ${title.toLowerCase()}`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          placeholder={`Search ${plural}…`}
+          aria-label={`Search ${plural}`}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs"
+        />
         {filtered && (
-          <button
-            type="button"
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            onClick={clearFilters}
-          >
-            <X className="h-3.5 w-3.5" /> Clear filters
-          </button>
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            <X className="h-4 w-4" /> Clear filters
+          </Button>
         )}
+        <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
+          <span>Show</span>
+          <select
+            className={selectCls}
+            aria-label="Rows per batch"
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+          >
+            {[10, 20, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <span>entries</span>
+        </div>
       </div>
 
-      {/* ── Table ── */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[880px] border-collapse text-xs">
-            <thead>
-              <tr className="bg-blue-50">
-                {columns.map((c) => (
-                  <th
-                    key={c.key}
-                    scope="col"
-                    aria-sort={
-                      sort && c.sortKey && sort.by === c.sortKey
-                        ? sort.dir === 'asc'
-                          ? 'ascending'
-                          : 'descending'
-                        : undefined
-                    }
-                    className={cn(
-                      'whitespace-nowrap border-b border-slate-100 px-3 py-2.5 text-left font-semibold text-slate-700',
-                      c.className,
-                    )}
-                  >
-                    {c.sortKey ? (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 hover:text-indigo-600"
-                        onClick={() => toggleSort(c.sortKey!)}
-                        title={`Sort by ${c.header}`}
-                      >
-                        {c.header}
-                        <SortIcon
-                          dir={sort?.by === c.sortKey ? sort.dir : undefined}
-                        />
-                      </button>
-                    ) : (
-                      c.header
-                    )}
-                  </th>
-                ))}
-                <th
+      {/* Same wrapper + ui/table primitives as the shared DataTable (Sales). */}
+      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card shadow-card">
+        <Table className="min-w-[880px]">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {columns.map((c) => (
+                <TableHead
+                  key={c.key}
                   scope="col"
-                  className="whitespace-nowrap border-b border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700"
+                  aria-sort={
+                    sort && c.sortKey && sort.by === c.sortKey
+                      ? sort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
+                  className={cn('whitespace-nowrap px-3', c.className)}
                 >
-                  Actions
-                </th>
-              </tr>
-              {hasFilterRow && (
-                <tr className="bg-white">
-                  {columns.map((c) => (
-                    <th key={c.key} className="border-b border-slate-100 px-2 py-1.5 font-normal">
-                      {c.filterKey &&
-                        (c.filterType === 'status' ? (
-                          <select
-                            className={FILTER_CONTROL}
-                            aria-label={`Filter by ${c.header}`}
-                            value={filters[c.filterKey] ?? ''}
-                            onChange={(e) => setFilter(c.filterKey!, e.target.value)}
-                          >
-                            <option value="">All</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                          </select>
-                        ) : (
-                          <input
-                            className={FILTER_CONTROL}
-                            placeholder={`[${c.header}]`}
-                            aria-label={`Filter by ${c.header}`}
-                            value={filters[c.filterKey] ?? ''}
-                            onChange={(e) => setFilter(c.filterKey!, e.target.value)}
-                          />
-                        ))}
-                    </th>
-                  ))}
-                  <th className="border-b border-slate-100" />
-                </tr>
-              )}
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={colCount} className="py-6">
-                    <LottieLoader size={64} className="py-0" />
-                  </td>
-                </tr>
-              ) : isError ? (
-                <tr>
-                  <td colSpan={colCount} className="px-4 py-10 text-center text-red-500">
-                    Could not load {title.toLowerCase()}. Please try again.
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={colCount} className="px-4 py-10 text-center text-slate-400">
-                    {filtered
-                      ? `No ${title.toLowerCase()} match these filters.`
-                      : `No ${title.toLowerCase()} yet.`}
-                  </td>
-                </tr>
-              ) : (
-                <>
-                  {rows.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50/60"
+                  {c.sortKey ? (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 uppercase tracking-wide transition-colors hover:text-foreground"
+                      onClick={() => toggleSort(c.sortKey!)}
+                      title={`Sort by ${c.header}`}
                     >
-                      {columns.map((c) => (
-                        <td
-                          key={c.key}
-                          className={cn('px-3 py-2.5 text-slate-700', c.className)}
+                      {c.header}
+                      <SortIcon
+                        dir={sort?.by === c.sortKey ? sort.dir : undefined}
+                      />
+                    </button>
+                  ) : (
+                    c.header
+                  )}
+                </TableHead>
+              ))}
+              <TableHead
+                scope="col"
+                className="w-px whitespace-nowrap px-3 text-right"
+              >
+                Actions
+              </TableHead>
+            </TableRow>
+            {hasFilterRow && (
+              <TableRow className="hover:bg-transparent">
+                {columns.map((c) => (
+                  <TableHead key={c.key} className="h-auto px-3 py-2">
+                    {c.filterKey &&
+                      (c.filterType === 'status' ? (
+                        <select
+                          className={FILTER_CONTROL}
+                          aria-label={`Filter by ${c.header}`}
+                          value={filters[c.filterKey] ?? ''}
+                          onChange={(e) => setFilter(c.filterKey!, e.target.value)}
                         >
-                          {c.render ? c.render(r) : c.value(r)}
-                        </td>
+                          <option value="">All</option>
+                          <option value="active">Active</option>
+                          <option value="inactive">Inactive</option>
+                        </select>
+                      ) : (
+                        <input
+                          className={FILTER_CONTROL}
+                          placeholder={`[${c.header}]`}
+                          aria-label={`Filter by ${c.header}`}
+                          value={filters[c.filterKey] ?? ''}
+                          onChange={(e) => setFilter(c.filterKey!, e.target.value)}
+                        />
                       ))}
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center justify-end gap-1">
-                          {rowActions?.(r)}
-                          <RowIconButton
-                            title={`Edit ${entity.toLowerCase()}`}
-                            label={`Edit ${rowLabel(r)}`}
-                            onClick={() =>
-                              navigate(editPath ? editPath(r) : `${basePath}/edit/${r.id}`)
-                            }
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </RowIconButton>
-                          <RowIconButton
-                            title={`Delete ${entity.toLowerCase()}`}
-                            label={`Delete ${rowLabel(r)}`}
-                            tone="danger"
-                            onClick={() => setToDelete(r)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </RowIconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  <LoadMoreRow
-                    colSpan={colCount}
-                    hasMore={hasMore}
-                    isFetchingMore={isFetchingMore}
-                    onLoadMore={fetchMore}
-                  />
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs text-slate-500">
-          <span>
-            Showing {rows.length} of {total}{' '}
-            {total === 1 ? entity.toLowerCase() : title.toLowerCase()}
-          </span>
-          {isFetchingMore && (
-            <span className="inline-flex items-center gap-1.5">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading more…
-            </span>
-          )}
-        </div>
+                  </TableHead>
+                ))}
+                <TableHead className="h-auto px-3 py-2" />
+              </TableRow>
+            )}
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={colCount} className="text-center">
+                  <div className="py-6">
+                    <LottieLoader size={64} className="py-0" />
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : isError ? (
+              <TableRow>
+                <TableCell
+                  colSpan={colCount}
+                  className="py-8 text-center text-destructive"
+                >
+                  Could not load {plural}. Please try again.
+                </TableCell>
+              </TableRow>
+            ) : rows.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={colCount}
+                  className="py-8 text-center text-muted-foreground"
+                >
+                  {filtered
+                    ? `No ${plural} match these filters.`
+                    : `No ${plural} yet.`}
+                </TableCell>
+              </TableRow>
+            ) : (
+              <>
+                {rows.map((r) => (
+                  <TableRow key={r.id}>
+                    {columns.map((c) => (
+                      <TableCell key={c.key} className={cn('px-3', c.className)}>
+                        {c.render ? c.render(r) : c.value(r)}
+                      </TableCell>
+                    ))}
+                    <TableCell className="w-px whitespace-nowrap px-3 text-right">
+                      <div className="flex justify-end">
+                        <RowActionsMenu
+                          label={`Actions for ${rowLabel(r)}`}
+                          items={[
+                            ...(rowActions?.(r) ?? []),
+                            {
+                              label: `Edit ${entity}`,
+                              onSelect: () =>
+                                navigate(
+                                  editPath ? editPath(r) : `${basePath}/edit/${r.id}`,
+                                ),
+                            },
+                            'divider',
+                            {
+                              label: `Delete ${entity}`,
+                              destructive: true,
+                              onSelect: () => setToDelete(r),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <InfiniteSentinel
+                  colSpan={colCount}
+                  infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
+                />
+              </>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-6 px-1 text-sm text-muted-foreground">
+        <span>
+          Showing{' '}
+          <strong className="tabular-nums text-foreground">{rows.length}</strong>{' '}
+          of <strong className="tabular-nums text-foreground">{total}</strong>{' '}
+          {total === 1 ? entity.toLowerCase() : plural}
+        </span>
       </div>
 
       {/* ── Delete confirmation ── */}
@@ -509,9 +491,9 @@ export function PeopleListPage<T extends { id: string }>({
           <DialogHeader>
             <DialogTitle className="text-base">Delete {entity.toLowerCase()}</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             Delete {entity.toLowerCase()}{' '}
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {toDelete ? rowLabel(toDelete) : ''}
             </span>
             ? It will be removed from this list.
@@ -554,16 +536,12 @@ export function PeopleListPage<T extends { id: string }>({
   );
 }
 
-/** Compact kaltros filter control (column-filter row). */
-const FILTER_CONTROL =
-  'h-7 w-full min-w-[80px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-700 placeholder:text-slate-400 focus-visible:border-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30';
-
-/** kaltros status pill — Active green, Inactive red. */
+/** Status pill — Active green, Inactive red (same look as the Proformas list). */
 export function StatusPill({ active }: { active: boolean }) {
   return (
     <span
       className={cn(
-        'inline-block rounded px-2 py-0.5 text-[10px] font-semibold',
+        'inline-block rounded-full px-2.5 py-0.5 text-xs font-medium',
         active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700',
       )}
     >
@@ -572,155 +550,8 @@ export function StatusPill({ active }: { active: boolean }) {
   );
 }
 
-/** A 28px kaltros row-action square (blue by default, red for danger). */
-export function RowIconButton({
-  title,
-  label,
-  tone = 'default',
-  onClick,
-  children,
-}: {
-  title: string;
-  label: string;
-  tone?: 'default' | 'danger';
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={label}
-      onClick={onClick}
-      className={cn(
-        'flex h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2',
-        tone === 'danger'
-          ? 'bg-red-50 text-red-600 hover:bg-red-100 focus-visible:ring-red-500/30'
-          : 'bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700 focus-visible:ring-indigo-500/30',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 function SortIcon({ dir }: { dir?: SortDir }) {
-  if (dir === 'asc') return <ArrowUp className="h-3 w-3 text-indigo-600" />;
-  if (dir === 'desc') return <ArrowDown className="h-3 w-3 text-indigo-600" />;
-  return <ArrowUpDown className="h-3 w-3 text-slate-400" />;
-}
-
-interface MenuItem {
-  label: string;
-  icon: LucideIcon;
-  onSelect: () => void;
-  disabled?: boolean;
-}
-
-/** The legacy list "Actions" menu (Add / Import / Export to Excel / PDF). */
-function ActionsMenu({ items, busy }: { items: MenuItem[]; busy?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className="relative">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="rounded-md border-gray-200 text-gray-700 hover:bg-gray-50"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        Actions <ChevronDown className="h-3.5 w-3.5" />
-      </Button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
-        >
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                setOpen(false);
-                item.onSelect();
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <item.icon className="h-3.5 w-3.5 text-slate-500" />
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Infinite-scroll sentinel row (same pattern as the shared DataTable). */
-function LoadMoreRow({
-  colSpan,
-  hasMore,
-  isFetchingMore,
-  onLoadMore,
-}: {
-  colSpan: number;
-  hasMore: boolean;
-  isFetchingMore: boolean;
-  onLoadMore: () => void;
-}) {
-  const ref = useRef<HTMLTableRowElement | null>(null);
-  const loadMoreRef = useRef(onLoadMore);
-  loadMoreRef.current = onLoadMore;
-
-  useEffect(() => {
-    if (!hasMore) return;
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingMore) loadMoreRef.current();
-      },
-      { root: null, rootMargin: '200px', threshold: 0 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasMore, isFetchingMore]);
-
-  if (!hasMore && !isFetchingMore) return null;
-  return (
-    <tr ref={ref} aria-hidden>
-      <td colSpan={colSpan} className="py-3 text-center text-slate-400">
-        {isFetchingMore ? (
-          <span className="inline-flex items-center gap-2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading more…
-          </span>
-        ) : (
-          'Scroll to load more'
-        )}
-      </td>
-    </tr>
-  );
+  if (dir === 'asc') return <ArrowUp className="h-3 w-3 text-foreground" />;
+  if (dir === 'desc') return <ArrowDown className="h-3 w-3 text-foreground" />;
+  return <ArrowUpDown className="h-3 w-3 text-muted-foreground/60" />;
 }

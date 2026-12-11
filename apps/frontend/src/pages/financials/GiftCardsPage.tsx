@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Coins, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import {
   useInfiniteGiftCards,
@@ -80,18 +81,22 @@ export function GiftCardsPage() {
     { key: 'status', header: 'Status' },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          {r.status === 'ACTIVE' && (
-            <Button variant="ghost" size="sm" onClick={() => onRedeem(r)}>
-              <Coins className="h-4 w-4" /> Redeem
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" onClick={() => onDelete(r)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.code}`}
+            items={[
+              ...(r.status === 'ACTIVE'
+                ? [
+                    { label: 'Redeem', onSelect: () => onRedeem(r) },
+                    'divider' as const,
+                  ]
+                : []),
+              { label: 'Delete', destructive: true, onSelect: () => onDelete(r) },
+            ]}
+          />
         </div>
       ),
     },

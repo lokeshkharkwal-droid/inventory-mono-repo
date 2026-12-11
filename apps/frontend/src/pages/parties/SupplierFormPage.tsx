@@ -10,9 +10,7 @@ import {
   type LocationValue,
 } from '@/components/shared/LocationSelect';
 import {
-  FORM_FIELD,
   FORM_FIELD_ERROR,
-  FORM_SELECT,
   PartyField,
   PartyFormCard,
 } from '@/components/shared/PartyFormCard';
@@ -26,7 +24,6 @@ import {
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
 import { applyApiFieldErrors } from '@/lib/form-errors';
-import { cn } from '@/lib/utils';
 
 interface FormShape {
   companyName: string;
@@ -186,7 +183,7 @@ export function SupplierFormPage() {
         id={name}
         type={opts.type ?? 'text'}
         maxLength={opts.maxLength}
-        className={cn(FORM_FIELD, errors[name] && FORM_FIELD_ERROR)}
+        className={errors[name] ? FORM_FIELD_ERROR : undefined}
         aria-invalid={errors[name] ? true : undefined}
         {...register(name, {
           required: opts.required ? REQUIRED_MSG : false,
@@ -209,7 +206,7 @@ export function SupplierFormPage() {
       saving={create.isPending || update.isPending}
       onSubmit={submit}
     >
-      <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Left column — mirrors the EZHT order. */}
         <div className="space-y-4">
           {text('companyName', 'Company', { required: true })}
@@ -228,7 +225,7 @@ export function SupplierFormPage() {
           />
           {text('postalCode', 'Postal Code', { required: true, maxLength: 6 })}
           <PartyField label="Status" htmlFor="status" required>
-            <Select id="status" className={FORM_SELECT} {...register('status')}>
+            <Select id="status" {...register('status')}>
               <option value="1">Active</option>
               <option value="0">Inactive</option>
             </Select>
@@ -249,7 +246,7 @@ export function SupplierFormPage() {
           {text('gstNo', 'GSTIN')}
           {text('panNo', 'PAN Number')}
           <PartyField label="GST State" htmlFor="gstState">
-            <Select id="gstState" className={FORM_SELECT} {...register('gstState')}>
+            <Select id="gstState" {...register('gstState')}>
               <option value="">Select</option>
               {legacyGstState && (
                 <option value={legacyGstState}>{legacyGstState}</option>

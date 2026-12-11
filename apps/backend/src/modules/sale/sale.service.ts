@@ -12,6 +12,14 @@ import { KalnosticsBranchClient } from '../../integration/clients/kalnostics-bra
 import { KalnosticsUsersClient } from '../../integration/clients/kalnostics-users.client';
 import { KalnosticsPrintTemplateClient } from '../../integration/clients/kalnostics-print-template.client';
 import {
+  amountInWords,
+  grandTotalAmount,
+  gstSummary,
+  legacyCustomerTags,
+  legacyLineTags,
+  quantityTotal,
+} from '../../common/utils/legacy-doc-tags.util';
+import {
   BranchRequiredException,
   VariantNotFoundException,
 } from '../product/exceptions/product.exceptions';
@@ -804,6 +812,15 @@ export class SaleService {
     const settings = await this.settingsService.get(tenantId, sale.branchId);
     const money = (v: Prisma.Decimal | number | string) => D(v).toFixed(2);
     const balance = D(sale.grandTotal).sub(sale.paid);
+    // Age/gender for the legacy `{client_age}`/`{client_gender}` — read here so
+    // the shared `findById` customer select (detail API) stays as it is.
+    const customer = sale.customerId
+      ? await this.prisma.inventoryCustomer.findFirst({
+          where: { id: sale.customerId, tenantId },
+          select: { dob: true, age: true, gender: true },
+        })
+      : null;
+    const gst = gstSummary(sale.items);
 
     const variables: Record<string, unknown> = {
       invoice_number: sale.reference,
@@ -828,9 +845,18 @@ export class SaleService {
       balance: money(balance),
       payment_status: sale.paymentStatus,
       note: sale.note ?? '',
+      // ── Legacy EZHT invoice tags with no equivalent above (old names) ──
+      ...legacyCustomerTags(customer),
+      referral_name: sale.referralName ?? '',
+      warehouse_name: sale.warehouse?.name ?? '',
+      product_discount: money(sale.productDiscount),
+      quantity_total: quantityTotal(sale.items),
+      grand_total_amount: grandTotalAmount(sale),
+      text_total_amount: amountInWords(sale.grandTotal),
+      tax_statement: gst.tax_statement,
     };
 
-    const items = sale.items.map((it) => ({
+    const items = sale.items.map((it, idx) => ({
       product_name: it.productName,
       product_code: it.productCode ?? '',
       hsn_code: it.hsnCode ?? '',
@@ -843,13 +869,17 @@ export class SaleService {
       subtotal: money(it.subtotal),
       serial_no: it.serialNo ?? '',
       expiry: it.expiryDate ? it.expiryDate.toISOString().slice(0, 10) : '',
+      // Legacy row tags: `{no}` (as on the other documents, legacy
+      // `{item_number}`), `{pack_size}`, `{item_cgst}`, `{item_sgst}`.
+      no: String(idx + 1),
+      ...legacyLineTags(it),
     }));
 
     const pdf = await this.printTemplateClient.renderByType(
       'inventory_invoice',
       {
         variables,
-        sections: { items },
+        sections: { items, tax_items: gst.tax_items },
       },
     );
     return { pdf, reference: sale.reference };

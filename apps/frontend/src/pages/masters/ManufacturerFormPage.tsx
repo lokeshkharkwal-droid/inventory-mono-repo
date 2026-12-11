@@ -12,9 +12,7 @@ import {
   type LocationValue,
 } from '@/components/shared/LocationSelect';
 import {
-  FORM_FIELD,
   FORM_FIELD_ERROR,
-  FORM_SELECT,
   FORM_TEXTAREA,
   PartyField,
   PartyFormCard,
@@ -28,7 +26,6 @@ import {
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage, uploadInventoryDocument } from '@/lib/http';
 import { applyApiFieldErrors } from '@/lib/form-errors';
-import { cn } from '@/lib/utils';
 
 interface FormShape {
   imageUrl: string;
@@ -195,7 +192,7 @@ export function ManufacturerFormPage() {
       <Input
         id={name}
         type={opts.type ?? 'text'}
-        className={cn(FORM_FIELD, errors[name] && FORM_FIELD_ERROR)}
+        className={errors[name] ? FORM_FIELD_ERROR : undefined}
         aria-invalid={errors[name] ? true : undefined}
         {...register(name, {
           required: opts.required ? REQUIRED_MSG : false,
@@ -226,7 +223,7 @@ export function ManufacturerFormPage() {
           />
         </PartyField>
 
-        <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-4">
             {text('companyName', 'Company', { required: true })}
             {text('name', 'Name', { required: true })}
@@ -251,7 +248,7 @@ export function ManufacturerFormPage() {
               errors={isSubmitted ? missingLocation : []}
             />
             <PartyField label="Status" htmlFor="status" required>
-              <Select id="status" className={FORM_SELECT} {...register('status')}>
+              <Select id="status" {...register('status')}>
                 <option value="1">Active</option>
                 <option value="0">Inactive</option>
               </Select>
@@ -326,7 +323,7 @@ function LogoUpload({
         className="hidden"
         onChange={onFile}
       />
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-gray-50">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-input bg-muted">
         {value && !broken ? (
           <img
             src={value}
@@ -335,14 +332,13 @@ function LogoUpload({
             onError={() => setBroken(true)}
           />
         ) : (
-          <ImageUp className="h-5 w-5 text-gray-300" aria-hidden="true" />
+          <ImageUp className="h-5 w-5 text-muted-foreground/50" aria-hidden="true" />
         )}
       </span>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="rounded-md border-gray-200 text-gray-700"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
       >
@@ -354,7 +350,7 @@ function LogoUpload({
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() => onChange('')}
         >
           <X className="h-4 w-4" /> Remove

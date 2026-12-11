@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { Truck, Wallet } from 'lucide-react';
 import {
   PeopleListPage,
-  RowIconButton,
   type PeopleColumn,
 } from '@/components/shared/PeopleListPage';
 import { orDash, statusColumn } from '@/features/_shared/people-columns';
@@ -73,8 +71,8 @@ const columns: PeopleColumn<Supplier>[] = [
 
 /**
  * List Suppliers — EZ Health Track `suppliers` parity: Company, Name, Email
- * Address, Phone, Address, GSTIN, Status + Payments / Edit / Delete, the Actions
- * menu (Add Supplier, Add Suppliers by CSV, Export to Excel / PDF), search,
+ * Address, Phone, Address, GSTIN, Status + a row Actions menu (Payments / Edit /
+ * Delete), header Export (Excel / PDF), Import (Add Suppliers by CSV) and Add, search,
  * column filters and sorting. Add / Edit open `/suppliers/add|edit/:id`.
  */
 export function SuppliersPage() {
@@ -84,22 +82,15 @@ export function SuppliersPage() {
       <PeopleListPage<Supplier>
         title="Suppliers"
         entity="Supplier"
-        icon={Truck}
         basePath="/suppliers"
         resource="/suppliers"
         queryKey="suppliers"
         hooks={supplierHooks}
         columns={columns}
         rowLabel={(r) => r.companyName || r.name}
-        rowActions={(r) => (
-          <RowIconButton
-            title="Payments"
-            label={`Payments for ${r.companyName || r.name}`}
-            onClick={() => setPaymentsFor(r)}
-          >
-            <Wallet className="h-3.5 w-3.5" />
-          </RowIconButton>
-        )}
+        rowActions={(r) => [
+          { label: 'Payments', onSelect: () => setPaymentsFor(r) },
+        ]}
         importConfig={{
           label: 'Add Suppliers by CSV',
           endpoint: '/suppliers/import',

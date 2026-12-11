@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { EmailDocumentDialog } from '@/components/shared/EmailDocumentButton';
 import { cn } from '@/lib/utils';
+import { openPrintDocument } from '@/lib/print';
+import { getApiErrorMessage } from '@/lib/http';
 import { useInvalidateProformas, type ProformaListRow } from './api';
 import { LabTestMappingModal } from './LabTestMappingModal';
 import { BranchMappingModal } from './BranchMappingModal';
 import { ProformaDetailModal } from './ProformaDetailModal';
 
-type ActiveModal = 'details' | 'labTest' | 'branch' | null;
+type ActiveModal = 'details' | 'labTest' | 'branch' | 'email' | null;
 
-/** Approximate height of the open menu (7 items), used to decide whether to flip it up. */
-const MENU_HEIGHT = 236;
+/** Approximate height of the open menu (10 items + 2 dividers), used to decide whether to flip it up. */
+const MENU_HEIGHT = 340;
 
 /**
  * The proforma row "Actions" menu — EZ Health Track parity (controller
@@ -21,14 +25,20 @@ const MENU_HEIGHT = 236;
  * Branch, Edit Proforma. Working actions open their modal / page; Radiology /
  * Blood Donation Type / Blood Request Type are shown but DISABLED (their
  * kalnostics features don't exist yet) — greyed, never hidden or half-built.
+ * Like the Sales menu, the row's Print / Email / Delete actions are folded in
+ * below dividers, so the row shows only this one "Actions" button. Delete hands
+ * off to the page (`onDelete`), which owns the confirmation dialog.
  *
  * The menu renders through a portal pinned to the trigger, so it floats above the
  * table instead of being clipped by the list's `overflow-hidden` wrapper.
  */
 export function ProformaActionsMenu({
   proforma,
+  onDelete,
 }: {
   proforma: ProformaListRow;
+  /** Ask the page to confirm + delete this proforma (item hidden when omitted). */
+  onDelete?: () => void;
 }) {
   const navigate = useNavigate();
   const refreshProformas = useInvalidateProformas();
@@ -106,13 +116,23 @@ export function ProformaActionsMenu({
     changedRef.current = true;
   };
 
+  const print = async () => {
+    setOpen(false);
+    try {
+      const opened = await openPrintDocument(`/print/proforma/${proforma.id}`);
+      if (!opened) toast.error('Pop-up blocked — allow pop-ups to print.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not open the document'));
+    }
+  };
+
   return (
     <>
       <Button
         ref={triggerRef}
         variant="outline"
         size="sm"
-        className="h-7 gap-1 rounded-lg border-slate-200 px-2.5 text-xs text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+        className="h-8 gap-1"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
@@ -133,7 +153,7 @@ export function ProformaActionsMenu({
               zIndex: 1000,
             }}
             role="menu"
-            className="w-56 rounded-xl border border-slate-200 bg-white py-1 text-left text-xs shadow-lg"
+            className="w-56 rounded-md border border-border bg-background py-1 text-left text-sm shadow-lg"
           >
             <MenuItem onClick={() => openModal('details')}>
               Proforma Details
@@ -157,6 +177,23 @@ export function ProformaActionsMenu({
             >
               Edit Proforma
             </MenuItem>
+            <Divider />
+            <MenuItem onClick={() => void print()}>Print Proforma</MenuItem>
+            <MenuItem onClick={() => openModal('email')}>Email Proforma</MenuItem>
+            {onDelete && (
+              <>
+                <Divider />
+                <MenuItem
+                  destructive
+                  onClick={() => {
+                    setOpen(false);
+                    onDelete();
+                  }}
+                >
+                  Delete Proforma
+                </MenuItem>
+              </>
+            )}
           </div>,
           document.body,
         )}
@@ -181,19 +218,31 @@ export function ProformaActionsMenu({
         open={modal === 'details'}
         onOpenChange={(o) => !o && closeModal()}
       />
+      <EmailDocumentDialog
+        type="proforma"
+        id={proforma.id}
+        open={modal === 'email'}
+        onOpenChange={(o) => !o && closeModal()}
+      />
     </>
   );
+}
+
+function Divider() {
+  return <div role="separator" className="my-1 border-t border-border" />;
 }
 
 function MenuItem({
   children,
   onClick,
   disabled,
+  destructive,
   title,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
+  destructive?: boolean;
   title?: string;
 }) {
   return (
@@ -204,9 +253,10 @@ function MenuItem({
       title={title}
       role="menuitem"
       className={cn(
-        'block w-full px-3 py-2 text-left text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700',
+        'block w-full px-3 py-1.5 text-left hover:bg-accent',
+        destructive && 'text-destructive',
         disabled &&
-          'cursor-not-allowed text-slate-300 hover:bg-transparent hover:text-slate-300',
+          'cursor-not-allowed text-muted-foreground/50 hover:bg-transparent',
       )}
     >
       {children}

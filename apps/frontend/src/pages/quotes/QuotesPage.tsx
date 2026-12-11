@@ -127,7 +127,7 @@ export function QuotesPage({ type }: { type?: 'SALE' | 'PURCHASE' } = {}) {
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       className: 'text-right',
       render: (r) => (
         <div className="flex justify-end">

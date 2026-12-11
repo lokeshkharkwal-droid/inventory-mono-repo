@@ -40,6 +40,8 @@ export function useInfiniteProformas(
   params: {
     search?: string;
     extra?: Record<string, string | number | boolean | undefined>;
+    /** Rows per batch ("Show N entries"). */
+    limit?: number;
   } = {},
 ) {
   return useInfiniteList<ProformaListRow>(KEY, '/proformas', params);

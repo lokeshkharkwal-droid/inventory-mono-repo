@@ -1,38 +1,30 @@
 import type { FormEventHandler, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, Pencil, Plus, SearchX } from 'lucide-react';
+import { ArrowLeft, Loader2, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { FieldError } from '@/components/ui/field-error';
 import { cn } from '@/lib/utils';
 
 /*
- * kaltros form tokens for the People (party) forms — the same compact 36px
- * rounded-md fields with an indigo focus ring as the Add / Edit Proforma page.
+ * The People (party) forms use the shared `Input` / `Select` / `InfiniteSelect`
+ * primitives with their default styling, exactly like the Sales form. These are
+ * the few extras those primitives don't cover.
  */
-export const FORM_LABEL = 'mb-1.5 block text-xs font-medium text-gray-700';
-const FOCUS = 'focus-visible:border-indigo-400 focus-visible:ring-indigo-500/30';
-export const FORM_FIELD = `h-9 rounded-md border-gray-200 px-3 text-sm text-gray-800 ${FOCUS}`;
-export const FORM_SELECT = `h-9 rounded-md border-gray-200 pl-3 text-sm text-gray-800 ${FOCUS}`;
-export const FORM_TEXTAREA = `min-h-[96px] w-full rounded-md border border-gray-200 bg-background px-3 py-2 text-sm text-gray-800 shadow-xs outline-none transition-colors focus-visible:ring-2 ${FOCUS}`;
+/** Red border for a control in error (`Select` has no `aria-invalid` style). */
 export const FORM_FIELD_ERROR =
-  'border-red-500 hover:border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/30';
-/** The shared InfiniteSelect trigger, matched to {@link FORM_FIELD}. */
-export const FORM_PICKER = [
-  '[&>button]:h-9 [&>button]:rounded-md [&>button]:border-gray-200 [&>button]:text-gray-800',
-  '[&>button]:shadow-xs [&>button]:transition-colors [&>button:hover]:border-gray-300',
-  '[&>button:focus-visible]:border-indigo-400 [&>button:focus-visible]:outline-none',
-  '[&>button:focus-visible]:ring-2 [&>button:focus-visible]:ring-indigo-500/30',
-].join(' ');
-export const FORM_PICKER_ERROR = '[&>button]:border-red-500';
-/** kaltros brand gradient (primary action), as on the Proforma pages. */
-export const BRAND_BTN =
-  'rounded-md bg-[linear-gradient(90deg,#3b82f6_0%,#6366f1_50%,#8b5cf6_100%)] text-white hover:bg-[linear-gradient(90deg,#2563eb_0%,#4f46e5_50%,#7c3aed_100%)]';
+  'border-destructive hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30';
+/** Red border for an `InfiniteSelect` trigger in error. */
+export const FORM_PICKER_ERROR = '[&>button]:border-destructive';
+/** A multi-line field styled like the shared `Input`. */
+export const FORM_TEXTAREA =
+  'flex min-h-[96px] w-full rounded-lg border border-input bg-background px-3.5 py-2 text-sm shadow-xs transition-colors duration-150 placeholder:text-muted-foreground hover:border-muted-foreground/40 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35';
 
-/** The EZ Health Track form hint shown above every Add / Edit party form. */
+/** The EZ Health Track form hint shown on every Add / Edit party form. */
 const REQUIRED_HINT =
   'Please fill in the information below. The field labels marked with * are required input fields.';
 
-/** A label + control + inline error, in the kaltros form style. */
+/** A label + control + inline error, laid out like the Sales form fields. */
 export function PartyField({
   label,
   htmlFor,
@@ -44,19 +36,19 @@ export function PartyField({
   label: string;
   htmlFor?: string;
   required?: boolean;
-  /** Inline validation message (also turns the label context red). */
+  /** Inline validation message. */
   error?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={cn('min-w-0', className)}>
-      <Label htmlFor={htmlFor} className={FORM_LABEL}>
+    <div className={cn('min-w-0 space-y-1.5', className)}>
+      <Label htmlFor={htmlFor}>
         {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
+        {required && <span className="ml-0.5 text-destructive">*</span>}
       </Label>
       {children}
-      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+      <FieldError message={error} />
     </div>
   );
 }
@@ -65,7 +57,7 @@ interface CardProps {
   /** Entity name, e.g. "Supplier" — drives the title and messages. */
   entity: string;
   editing: boolean;
-  /** List route to return to (Cancel / not-found back button). */
+  /** List route to return to (back / Cancel / not-found button). */
   backTo: string;
   /** Edit record is loading. */
   loading?: boolean;
@@ -79,10 +71,10 @@ interface CardProps {
 }
 
 /**
- * Page card for the People Add / Edit forms (Manufacturer, Supplier, Patient,
- * Customer) in the kaltros style of the Add Proforma page: icon tile + title +
- * the legacy "required fields" hint, the form body, and a Cancel / gradient
- * Submit footer. Also renders the edit-mode loading and not-found states.
+ * Page layout for the People Add / Edit forms (Manufacturer, Supplier, Patient,
+ * Customer), matching the Sales form: a top bar (back, title + the legacy
+ * "required fields" hint, Cancel / Submit) above a bordered section holding the
+ * form body. Also renders the edit-mode loading and not-found states.
  */
 export function PartyFormCard({
   entity,
@@ -96,51 +88,53 @@ export function PartyFormCard({
   children,
 }: CardProps) {
   const navigate = useNavigate();
-  const Icon = editing ? Pencil : Plus;
   const title = `${editing ? 'Edit' : 'Add'} ${entity}`;
 
-  const header = (
-    <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 sm:px-5">
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"
-        aria-hidden="true"
+  const heading = (
+    <div className="flex items-center gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="shrink-0"
+        aria-label="Back to list"
+        title="Back to list"
+        onClick={() => navigate(backTo)}
       >
-        <Icon className="h-5 w-5" />
-      </span>
+        <ArrowLeft className="h-4 w-4" />
+      </Button>
       <div className="min-w-0">
-        <h1 className="truncate text-base font-semibold text-gray-800">
-          {title}
-        </h1>
-        <p className="text-xs text-gray-500">{REQUIRED_HINT}</p>
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <p className="text-sm text-muted-foreground">{REQUIRED_HINT}</p>
       </div>
     </div>
   );
 
   if (loading || notFound) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-        {header}
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
-            <SearchX className="h-8 w-8 text-slate-300" aria-hidden="true" />
-            <p className="text-sm text-slate-600">
-              This {entity.toLowerCase()} could not be found. It may have been
-              deleted.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-md"
-              onClick={() => navigate(backTo)}
-            >
-              <ArrowLeft className="h-4 w-4" /> Back to list
-            </Button>
-          </div>
-        )}
+      <div className="space-y-6">
+        {heading}
+        <section className="rounded-lg border p-4">
+          {loading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <SearchX
+                className="h-8 w-8 text-muted-foreground/50"
+                aria-hidden="true"
+              />
+              <p className="text-sm text-muted-foreground">
+                This {entity.toLowerCase()} could not be found. It may have been
+                deleted.
+              </p>
+              <Button variant="outline" onClick={() => navigate(backTo)}>
+                <ArrowLeft className="h-4 w-4" /> Back to list
+              </Button>
+            </div>
+          )}
+        </section>
       </div>
     );
   }
@@ -150,25 +144,29 @@ export function PartyFormCard({
       onSubmit={onSubmit}
       noValidate
       aria-label={`${entity} form`}
-      className="rounded-xl border border-gray-200 bg-white text-gray-800 shadow-sm"
+      className="space-y-6 pb-16"
     >
-      {header}
-      <div className="p-4 sm:p-5">{children}</div>
-      <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-gray-200 bg-white px-4 py-3 sm:px-5">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="rounded-md border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900"
-          onClick={() => navigate(backTo)}
-          disabled={saving}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" className={BRAND_BTN} loading={saving}>
-          {editing ? `Update ${entity}` : (submitLabel ?? `Add ${entity}`)}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {heading}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate(backTo)}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving
+              ? 'Saving…'
+              : editing
+                ? `Update ${entity}`
+                : (submitLabel ?? `Add ${entity}`)}
+          </Button>
+        </div>
       </div>
+      <section className="rounded-lg border p-4">{children}</section>
     </form>
   );
 }

@@ -7,6 +7,7 @@ import {
   type UIEvent,
 } from 'react';
 import { Barcode, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { useInfiniteList } from '@/features/_shared/useInfiniteList';
 import type { ProductListRow } from '@/features/products/api';
 import { cn } from '@/lib/utils';
@@ -15,7 +16,8 @@ import { cn } from '@/lib/utils';
 const SEARCH_DEBOUNCE_MS = 250;
 
 /** Muted status row in the dropdown (searching / no results / loading more). */
-const STATUS = 'flex items-center gap-1.5 px-3 py-2 text-xs text-gray-500';
+const STATUS =
+  'flex items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground';
 
 /** `Name (Code)` — the legacy autocomplete label. */
 function productLabel(p: ProductListRow): string {
@@ -159,14 +161,14 @@ export function ProductSearchAdd({ onAdd }: Props) {
   return (
     <div ref={rootRef} className="relative w-full">
       <Barcode
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+        className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
       <div>
-        <input
+        <Input
           ref={inputRef}
           type="text"
-          className="flex h-10 w-full rounded-md border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 shadow-xs transition-colors placeholder:text-gray-400 hover:border-gray-300 focus-visible:border-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+          className="pl-9"
           placeholder="Please add products to order list"
           aria-label="Search products to add to the order list"
           role="combobox"
@@ -189,7 +191,7 @@ export function ProductSearchAdd({ onAdd }: Props) {
             ref={listRef}
             id={listId}
             role="listbox"
-            className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-md"
+            className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-background py-1 text-sm shadow-lg"
             onScroll={onMenuScroll}
           >
             {!settled ? (
@@ -208,8 +210,8 @@ export function ProductSearchAdd({ onAdd }: Props) {
                     role="option"
                     aria-selected={i === active}
                     className={cn(
-                      'cursor-pointer px-3 py-2 text-sm text-gray-700',
-                      i === active && 'bg-blue-50 text-blue-900',
+                      'cursor-pointer px-3 py-1.5',
+                      i === active && 'bg-accent',
                     )}
                     onMouseDown={(e) => e.preventDefault()} // keep focus in the input
                     onMouseEnter={() => setActive(i)}

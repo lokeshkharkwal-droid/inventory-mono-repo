@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import { formatDate } from '@/lib/datetime';
 import { exportCsv } from '@/lib/csv';
@@ -103,18 +104,21 @@ export function QuantityAdjustmentsPage() {
     {
       key: 'actions',
       header: 'Actions',
-      className: 'text-right',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
         <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="icon"
-            title={canAdjust ? 'Delete' : 'No stock-adjust permission'}
-            disabled={!canAdjust}
-            onClick={() => onDelete(r)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+          <RowActionsMenu
+            label={`Actions for ${r.product?.name ?? 'adjustment'}`}
+            items={[
+              {
+                label: 'Delete',
+                destructive: true,
+                disabled: !canAdjust,
+                title: canAdjust ? undefined : 'No stock-adjust permission',
+                onSelect: () => onDelete(r),
+              },
+            ]}
+          />
         </div>
       ),
     },

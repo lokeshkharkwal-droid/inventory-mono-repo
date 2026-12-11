@@ -3,26 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Plus,
-  Pencil,
-  Trash2,
-  Boxes,
   Upload,
   Download,
   Barcode,
   Tag,
-  ListOrdered,
-  Eye,
-  Copy,
-  Pill,
   Image as ImageIcon,
-  SlidersHorizontal,
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
-import { PrintButton } from '@/components/shared/PrintButton';
 import { ImportDialog } from '@/components/shared/ImportDialog';
+import { useRowSelection } from '@/components/shared/bulk-pdf';
 import { getApiErrorMessage } from '@/lib/http';
 import { exportCsv } from '@/lib/csv';
 import {
@@ -38,6 +30,7 @@ import { ProductSerialsDialog } from '@/features/products/ProductSerialsDialog';
 import { ProductDrugsDialog } from '@/features/products/ProductDrugsDialog';
 import { ViewImageDialog } from '@/features/products/ViewImageDialog';
 import { AdjustmentFormDialog } from '@/features/products/AdjustmentFormDialog';
+import { ProductActionsMenu } from '@/features/products/ProductActionsMenu';
 import { usePermissions, permKey } from '@/features/permissions/api';
 
 const money = (n: number | null | undefined) =>
@@ -54,7 +47,7 @@ export function ProductsPage() {
   const [adjustRow, setAdjustRow] = useState<ProductListRow | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const sel = useRowSelection();
 
   const { rows, isLoading, hasMore, isFetchingMore, fetchMore } =
     useInfiniteProducts({ search });
@@ -66,19 +59,9 @@ export function ProductsPage() {
   const canDelete = can(permKey('products', 'delete'));
   const canAdjust = can(permKey('products', 'adjust_stock'));
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = () =>
-    setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
   const selectedRows = useMemo(
-    () => rows.filter((r) => selected.has(r.id)),
-    [rows, selected],
+    () => rows.filter((r) => sel.selectedIds.has(r.id)),
+    [rows, sel.selectedIds],
   );
 
   const onDelete = async (row: ProductListRow) => {
@@ -127,20 +110,6 @@ export function ProductsPage() {
 
   const columns: Column<ProductListRow>[] = [
     {
-      key: 'select',
-      header: '',
-      className: 'w-px',
-      render: (r) => (
-        <input
-          type="checkbox"
-          className="h-4 w-4 accent-primary"
-          checked={selected.has(r.id)}
-          onChange={() => toggle(r.id)}
-          aria-label={`Select ${r.name}`}
-        />
-      ),
-    },
-    {
       key: 'image',
       header: 'Image',
       render: (r) =>
@@ -157,7 +126,7 @@ export function ProductsPage() {
         ),
     },
     { key: 'code', header: 'Product Code' },
-    { key: 'name', header: 'Product Name' },
+    { key: 'name', header: 'Product Name', className: 'min-w-[180px]' },
     { key: 'category', header: 'Category', render: (r) => r.category?.name ?? '—' },
     {
       key: 'subCategory',
@@ -207,84 +176,24 @@ export function ProductsPage() {
       header: 'Actions',
       className: 'text-right',
       render: (r) => (
-        <div className="flex flex-wrap justify-end gap-1">
-          {/* EZHT product row actions. */}
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Product details"
-            onClick={() => navigate(`/products/view/${r.id}`)}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" title="Drugs" onClick={() => setDrugsRow(r)}>
-            <Pill className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={canCreate ? 'Duplicate product' : 'No create permission'}
-            disabled={!canCreate || duplicate.isPending}
-            onClick={() => onDuplicate(r)}
-          >
-            <Copy className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit"
-            onClick={() => navigate(`/products/edit/${r.id}`)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" title="View image" onClick={() => setImageRow(r)}>
-            <ImageIcon className="h-4 w-4" />
-          </Button>
-          <PrintButton
-            path={`/print/product/${r.id}/barcode`}
-            title="Print barcode"
-            size="icon"
+        <div className="flex items-center justify-end whitespace-nowrap">
+          {/* Every row action (incl. View / Edit / Delete) lives in the menu. */}
+          <ProductActionsMenu
+            row={r}
+            canCreate={canCreate}
+            canAdjust={canAdjust}
+            canDelete={canDelete}
+            duplicatePending={duplicate.isPending}
+            onView={(row) => navigate(`/products/view/${row.id}`)}
+            onEdit={(row) => navigate(`/products/edit/${row.id}`)}
+            onDelete={onDelete}
+            onDrugs={setDrugsRow}
+            onDuplicate={onDuplicate}
+            onViewImage={setImageRow}
+            onAdjust={setAdjustRow}
+            onStock={setStockRow}
+            onSerials={setSerialsRow}
           />
-          <PrintButton
-            path={`/print/product/${r.id}/label`}
-            title="Print label"
-            size="icon"
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            title={canAdjust ? 'Adjust quantity' : 'No stock-adjust permission'}
-            disabled={!canAdjust}
-            onClick={() => setAdjustRow(r)}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={canAdjust ? 'Stock / rack' : 'No stock-adjust permission'}
-            disabled={!canAdjust}
-            onClick={() => setStockRow(r)}
-          >
-            <Boxes className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Serials / batches"
-            onClick={() => setSerialsRow(r)}
-          >
-            <ListOrdered className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={canDelete ? 'Delete' : 'No delete permission'}
-            disabled={!canDelete}
-            onClick={() => onDelete(r)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
         </div>
       ),
     },
@@ -292,14 +201,14 @@ export function ProductsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">Products</h1>
           <p className="text-sm text-muted-foreground">
             Product catalogue and per-branch stock.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={() => exportRows(rows)}>
             <Download className="h-4 w-4" /> Export to Excel
           </Button>
@@ -345,25 +254,20 @@ export function ProductsPage() {
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-sm"
         />
-        {rows.length > 0 && (
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-primary"
-              checked={allSelected}
-              onChange={toggleAll}
-            />
-            Select all loaded
-          </label>
-        )}
-        {selected.size > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => exportRows(selectedRows)}
-          >
-            <Download className="h-4 w-4" /> Export selected ({selected.size})
-          </Button>
+        {sel.selectedIds.size > 0 && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportRows(selectedRows)}
+            >
+              <Download className="h-4 w-4" />
+              {`Export selected (${sel.selectedIds.size})`}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={sel.clear}>
+              Clear
+            </Button>
+          </>
         )}
       </div>
 
@@ -373,6 +277,7 @@ export function ProductsPage() {
         rowKey={(r) => r.id}
         isLoading={isLoading}
         emptyMessage="No products yet."
+        selection={sel.selection}
         infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
       />
 

@@ -6,7 +6,8 @@
  * token — so we fetch the HTML with the authenticated client and write it into
  * a blank window, then trigger the browser's print dialog.
  */
-import { api, request } from './http';
+import { toast } from 'sonner';
+import { api, getApiErrorMessage, request } from './http';
 
 /** Pull a readable message out of a failed blob (PDF) request. */
 async function extractBlobErrorMessage(err: unknown): Promise<string> {
@@ -89,6 +90,19 @@ export async function openPrintDocument(path: string): Promise<boolean> {
  * Like {@link openPrintDocument} but renders via a POST (for documents built
  * from a request body, e.g. a multi-product barcode sheet).
  */
+/**
+ * {@link openPrintDocument} with user feedback (the same toasts as the shared
+ * `PrintButton`) — for "Print" items in row Actions menus.
+ */
+export async function printWithFeedback(path: string): Promise<void> {
+  try {
+    const opened = await openPrintDocument(path);
+    if (!opened) toast.error('Pop-up blocked — allow pop-ups to print.');
+  } catch (err) {
+    toast.error(getApiErrorMessage(err, 'Could not open the document'));
+  }
+}
+
 export async function openPrintDocumentPost(
   path: string,
   body: unknown,

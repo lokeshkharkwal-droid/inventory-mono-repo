@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Upload, Download } from 'lucide-react';
+import { Plus, Upload, Download } from 'lucide-react';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,10 @@ import {
   type FieldConfig,
 } from '@/components/shared/CrudFormDialog';
 import { ImportDialog } from '@/components/shared/ImportDialog';
+import {
+  RowActionsMenu,
+  type RowAction,
+} from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import { exportCsv } from '@/lib/csv';
 import type {
@@ -61,8 +65,8 @@ interface Props<T extends Row> {
   rowLabel: (row: T) => string;
   /** Extra list query params (e.g. a parent filter). */
   listExtra?: Record<string, string | number | boolean | undefined>;
-  /** Extra per-row actions rendered before the edit/delete buttons. */
-  rowActions?: (row: T) => ReactNode;
+  /** Extra per-row actions, listed in the row's Actions menu before Edit / Delete. */
+  rowActions?: (row: T) => RowAction[];
   /** Enable the CSV import button/dialog. */
   importConfig?: ImportConfig;
   /** Columns to export to CSV (defaults to the display columns' keys). */
@@ -172,17 +176,19 @@ export function MasterCrudPage<T extends Row>({
     ...columns,
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          {rowActions?.(r)}
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => onDelete(r)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${rowLabel(r)}`}
+            items={[
+              ...(rowActions?.(r) ?? []),
+              { label: 'Edit', onSelect: () => openEdit(r) },
+              'divider',
+              { label: 'Delete', destructive: true, onSelect: () => onDelete(r) },
+            ]}
+          />
         </div>
       ),
     },

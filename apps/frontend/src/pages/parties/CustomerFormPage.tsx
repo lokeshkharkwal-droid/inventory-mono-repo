@@ -11,10 +11,7 @@ import {
 } from '@/components/shared/LocationSelect';
 import { InfiniteSelect } from '@/components/shared/InfiniteSelect';
 import {
-  FORM_FIELD,
   FORM_FIELD_ERROR,
-  FORM_PICKER,
-  FORM_SELECT,
   PartyField,
   PartyFormCard,
 } from '@/components/shared/PartyFormCard';
@@ -27,7 +24,6 @@ import {
 } from '@/features/_shared/party-form';
 import { getApiErrorMessage } from '@/lib/http';
 import { applyApiFieldErrors } from '@/lib/form-errors';
-import { cn } from '@/lib/utils';
 
 interface FormShape {
   companyName: string;
@@ -192,7 +188,7 @@ export function CustomerFormPage() {
       <Input
         id={name}
         type={opts.type ?? 'text'}
-        className={cn(FORM_FIELD, errors[name] && FORM_FIELD_ERROR)}
+        className={errors[name] ? FORM_FIELD_ERROR : undefined}
         aria-invalid={errors[name] ? true : undefined}
         {...register(name, {
           required: opts.required ? REQUIRED_MSG : false,
@@ -219,7 +215,6 @@ export function CustomerFormPage() {
         <PartyField label="Default Customer Group" htmlFor="customer_group">
           <InfiniteSelect
             id="customer_group"
-            className={FORM_PICKER}
             value={customerGroupId}
             onChange={setCustomerGroupId}
             queryKey={['customer-groups']}
@@ -231,7 +226,7 @@ export function CustomerFormPage() {
           />
         </PartyField>
 
-        <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-4">
             {text('companyName', 'Company', { required: true })}
             {text('name', 'Name', { required: true })}
@@ -256,7 +251,7 @@ export function CustomerFormPage() {
               errors={isSubmitted ? missingLocation : []}
             />
             <PartyField label="Status" htmlFor="status" required>
-              <Select id="status" className={FORM_SELECT} {...register('status')}>
+              <Select id="status" {...register('status')}>
                 <option value="1">Active</option>
                 <option value="0">Inactive</option>
               </Select>

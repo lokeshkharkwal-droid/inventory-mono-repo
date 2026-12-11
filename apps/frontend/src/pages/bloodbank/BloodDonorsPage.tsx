@@ -8,12 +8,12 @@ const columns: Column<BloodDonor>[] = [
   { key: 'name', header: 'Name' },
   { key: 'bloodGroup', header: 'Group' },
   { key: 'phone', header: 'Phone', render: (r) => r.phone ?? '—' },
-  { key: 'status', header: 'Status' },
   {
     key: 'lastDonationDate',
     header: 'Last donation',
     render: (r) => formatCalendarDate(r.lastDonationDate),
   },
+  { key: 'status', header: 'Status' },
 ];
 
 const fields: FieldConfig[] = [

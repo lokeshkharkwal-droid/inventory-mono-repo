@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, LogOut, Trash2, Receipt } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import { formatDate } from '@/lib/datetime';
 import {
@@ -98,21 +99,21 @@ export function IpdAdmissionsPage() {
     { key: 'status', header: 'Status' },
     {
       key: 'actions',
-      header: '',
-      className: 'text-right',
+      header: 'Actions',
+      className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setCharges(r)}>
-            <Receipt className="h-4 w-4" /> Charges
-          </Button>
-          {r.status === 'ADMITTED' && (
-            <Button variant="ghost" size="sm" onClick={() => onDischarge(r)}>
-              <LogOut className="h-4 w-4" /> Discharge
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" onClick={() => onDelete(r)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.admissionNo}`}
+            items={[
+              { label: 'Charges', onSelect: () => setCharges(r) },
+              ...(r.status === 'ADMITTED'
+                ? [{ label: 'Discharge', onSelect: () => onDischarge(r) }]
+                : []),
+              'divider',
+              { label: 'Delete', destructive: true, onSelect: () => onDelete(r) },
+            ]}
+          />
         </div>
       ),
     },

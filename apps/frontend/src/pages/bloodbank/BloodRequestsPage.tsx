@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, FlaskConical } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { RowActionsMenu } from '@/components/shared/RowActionsMenu';
 import { getApiErrorMessage } from '@/lib/http';
 import {
   useInfiniteBloodRequests,
@@ -92,17 +93,15 @@ export function BloodRequestsPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       className: 'text-right w-px whitespace-nowrap',
       render: (r) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setCrossMatch(r)}
-          title="Cross-match"
-        >
-          <FlaskConical className="h-4 w-4" /> Cross-match
-        </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${r.patientName ?? 'blood request'}`}
+            items={[{ label: 'Cross-match', onSelect: () => setCrossMatch(r) }]}
+          />
+        </div>
       ),
     },
   ];

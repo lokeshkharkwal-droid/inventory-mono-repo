@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { Download, FileText, FileSpreadsheet } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, type Column } from '@/components/shared/DataTable';
+import { ExportMenu } from '@/components/shared/ExportMenu';
+import { useRowSelection } from '@/components/shared/bulk-pdf';
 import { getApiErrorMessage, requestPaged } from '@/lib/http';
 import { exportCsv } from '@/lib/csv';
+import { printReport } from '@/features/reports/print-report';
+import type { ReportColumn } from '@/features/reports/types';
 import {
   useInfiniteMasterProducts,
   useImportMasterProducts,
@@ -16,33 +20,57 @@ import { usePermissions, permKey } from '@/features/permissions/api';
 const money = (n: number | null | undefined) =>
   n == null ? '—' : Number(n).toFixed(2);
 
+/** Same select styling as the Sales list toolbar. */
+const selectCls =
+  'flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm';
+
+/** Columns for the PDF export (mirrors the on-screen table). */
+const pdfColumns: ReportColumn<MasterProduct>[] = [
+  { key: 'code', header: 'Product Code', value: (r) => r.code ?? '—' },
+  { key: 'name', header: 'Product Name', value: (r) => r.name },
+  { key: 'category', header: 'Category', value: (r) => r.category ?? '—' },
+  { key: 'subCategory', header: 'Subcategory', value: (r) => r.subCategory ?? '—' },
+  { key: 'unit', header: 'Unit', value: (r) => r.unit ?? '—' },
+  { key: 'cost', header: 'Unit Cost', value: (r) => money(r.cost), align: 'right' },
+  { key: 'price', header: 'Unit MRP', value: (r) => money(r.price), align: 'right' },
+];
+
 /**
  * Import Products (EZHT `products/import_products`): browse the central master
  * catalogue and import products into this tenant's own catalogue — selected rows
- * ("Import Products") or everything available ("Import All Products"), plus
- * Excel/PDF export. Backs onto the master-catalogue browse + import endpoints.
+ * ("Import Products") or everything matching the search ("Import All Products"),
+ * plus Excel/PDF export. Laid out like the Sales list: one-line header, compact
+ * toolbar with "Show N entries", shared DataTable selection, summary footer.
  */
 export function ImportFromMasterPage() {
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pageSize, setPageSize] = useState(20);
   const [importingAll, setImportingAll] = useState(false);
-  const { rows, isLoading, hasMore, isFetchingMore, fetchMore } =
-    useInfiniteMasterProducts({ search });
+  const [exporting, setExporting] = useState(false);
+  const sel = useRowSelection();
+  const { rows, total, isLoading, hasMore, isFetchingMore, fetchMore } =
+    useInfiniteMasterProducts({ search, limit: pageSize });
   const importMut = useImportMasterProducts();
   const { can } = usePermissions();
   const canImport = can(permKey('products', 'create'));
+  const selectedCount = sel.selectedIds.size;
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = () =>
-    setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
-  const selectedIds = useMemo(() => [...selected], [selected]);
+  /** Every importable master matching the current search (pages of 100). */
+  const fetchAllMasters = async (): Promise<MasterProduct[]> => {
+    const all: MasterProduct[] = [];
+    const limit = 100;
+    for (let page = 1; ; page++) {
+      const { data, meta } = await requestPaged<MasterProduct>(
+        'GET',
+        '/master-products',
+        { query: { page, limit, search: search.trim() || undefined } },
+      );
+      all.push(...data);
+      const totalPages = meta.totalPages ?? 1;
+      if (page >= totalPages || data.length === 0) break;
+    }
+    return all;
+  };
 
   const runImport = async (ids: string[]) => {
     if (ids.length === 0) {
@@ -54,29 +82,18 @@ export function ImportFromMasterPage() {
       toast.success(
         `Imported ${res.imported} of ${res.total} (${res.skipped} skipped — already imported or unavailable).`,
       );
-      setSelected(new Set());
+      sel.clear();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not import products'));
     }
   };
 
-  /** Import ALL importable masters — page through the catalogue to collect ids. */
+  /** Import ALL importable masters matching the search. */
   const importAll = async () => {
     setImportingAll(true);
     try {
-      const ids: string[] = [];
-      const limit = 100;
-      for (let page = 1; ; page++) {
-        const { data, meta } = await requestPaged<MasterProduct>(
-          'GET',
-          '/master-products',
-          { query: { page, limit, search: search || undefined } },
-        );
-        ids.push(...data.map((d) => d.id));
-        const totalPages = meta.totalPages ?? 1;
-        if (page >= totalPages || data.length === 0) break;
-      }
-      await runImport(ids);
+      const all = await fetchAllMasters();
+      await runImport(all.map((m) => m.id));
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not import products'));
     } finally {
@@ -84,42 +101,47 @@ export function ImportFromMasterPage() {
     }
   };
 
-  const exportList = (list: MasterProduct[]) => {
-    if (list.length === 0) {
-      toast.error('Nothing to export.');
-      return;
+  const runExport = async (kind: 'excel' | 'pdf') => {
+    setExporting(true);
+    try {
+      const all = await fetchAllMasters();
+      if (all.length === 0) {
+        toast.error('Nothing to export.');
+        return;
+      }
+      if (kind === 'excel') {
+        exportCsv(
+          'importable-products.csv',
+          all.map((r) => ({
+            code: r.code ?? '',
+            name: r.name,
+            category: r.category ?? '',
+            subcategory: r.subCategory ?? '',
+            unit: r.unit ?? '',
+            unit_cost: r.cost,
+            unit_mrp: r.price,
+          })),
+        );
+      } else if (
+        !printReport({
+          title: 'Importable Products',
+          subtitle: `${all.length} ${all.length === 1 ? 'product' : 'products'}`,
+          columns: pdfColumns,
+          rows: all,
+        })
+      ) {
+        toast.error('Allow pop-ups to export the PDF.');
+      }
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not export'));
+    } finally {
+      setExporting(false);
     }
-    exportCsv(
-      'importable-products.csv',
-      list.map((r) => ({
-        code: r.code ?? '',
-        name: r.name,
-        category: r.category ?? '',
-        subcategory: r.subCategory ?? '',
-        unit: r.unit ?? '',
-        unit_cost: r.cost,
-        unit_mrp: r.price,
-      })),
-    );
   };
 
   const busy = importMut.isPending || importingAll;
 
   const columns: Column<MasterProduct>[] = [
-    {
-      key: 'select',
-      header: '',
-      className: 'w-px',
-      render: (r) => (
-        <input
-          type="checkbox"
-          className="h-4 w-4 accent-primary"
-          checked={selected.has(r.id)}
-          onChange={() => toggle(r.id)}
-          aria-label={`Select ${r.name}`}
-        />
-      ),
-    },
     { key: 'code', header: 'Product Code', render: (r) => r.code ?? '—' },
     { key: 'name', header: 'Product Name' },
     { key: 'category', header: 'Category', render: (r) => r.category ?? '—' },
@@ -145,29 +167,19 @@ export function ImportFromMasterPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">Import Products</h1>
           <p className="text-sm text-muted-foreground">
-            Import products from the central master catalogue into your own
-            inventory.
+            Bring products from the master catalogue into your inventory.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => exportList(rows)}
-            title="Export to Excel"
-          >
-            <FileSpreadsheet className="h-4 w-4" /> Export to Excel
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => window.print()}
-            title="Export to PDF"
-          >
-            <FileText className="h-4 w-4" /> Export to PDF
-          </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            onExcel={() => void runExport('excel')}
+            onPdf={() => void runExport('pdf')}
+            busy={exporting}
+          />
           <Button
             variant="outline"
             onClick={importAll}
@@ -178,36 +190,51 @@ export function ImportFromMasterPage() {
             {importingAll ? 'Importing…' : 'Import All Products'}
           </Button>
           <Button
-            onClick={() => runImport(selectedIds)}
-            disabled={!canImport || selected.size === 0 || busy}
+            onClick={() => runImport([...sel.selectedIds])}
+            disabled={!canImport || selectedCount === 0 || busy}
             title={canImport ? undefined : 'No create permission'}
           >
             <Download className="h-4 w-4" />
-            {importMut.isPending
+            {importMut.isPending && !importingAll
               ? 'Importing…'
-              : `Import Products${selected.size ? ` (${selected.size})` : ''}`}
+              : `Import Products${selectedCount ? ` (${selectedCount})` : ''}`}
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           placeholder="Search by name, code or category…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="max-w-sm"
+          className="max-w-xs"
         />
-        {rows.length > 0 && (
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-primary"
-              checked={allSelected}
-              onChange={toggleAll}
-            />
-            Select all loaded
-          </label>
+        {selectedCount > 0 && (
+          <>
+            <span className="text-sm text-muted-foreground">
+              {selectedCount} selected
+            </span>
+            <Button variant="ghost" size="sm" onClick={sel.clear}>
+              Clear
+            </Button>
+          </>
         )}
+        <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
+          <span>Show</span>
+          <select
+            className={selectCls}
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+            aria-label="Rows per batch"
+          >
+            {[10, 20, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <span>entries</span>
+        </div>
       </div>
 
       <DataTable
@@ -215,9 +242,25 @@ export function ImportFromMasterPage() {
         rows={rows}
         rowKey={(r) => r.id}
         isLoading={isLoading}
-        emptyMessage="No master products available."
+        emptyMessage="No master products available to import."
+        selection={sel.selection}
         infinite={{ hasMore, isFetchingMore, onLoadMore: fetchMore }}
       />
+
+      <div className="flex justify-end gap-6 px-1 text-sm text-muted-foreground">
+        <span>
+          Loaded:{' '}
+          <strong className="tabular-nums text-foreground">{rows.length}</strong>{' '}
+          of{' '}
+          <strong className="tabular-nums text-foreground">{total}</strong>
+        </span>
+        <span>
+          Selected:{' '}
+          <strong className="tabular-nums text-foreground">
+            {selectedCount}
+          </strong>
+        </span>
+      </div>
     </div>
   );
 }
